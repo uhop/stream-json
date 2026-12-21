@@ -31,11 +31,15 @@ assembles every pipeline and supplies its input.
 systems produce. The library is not designed for JSON or JSONC from the open internet or from
 untrusted users, and the documentation says so.
 
-One class is in scope: **a contract violation**, where a documented component produces a value its
-contract forbids or performs an operation its caller did not ask for. An assembled object whose
-prototype differs from what `JSON.parse` would produce was fixed on these grounds.
+One class is in scope: **an effect beyond the data**, where a documented component changes an
+object's prototype, changes an object it did not create, or performs an operation its caller did
+not ask for. An assembled object whose prototype differs from what `JSON.parse` would produce was
+fixed on these grounds.
 
 ## Out of scope
+
+**A wrong value in the output.** A dropped key, a misplaced field, or output that is not valid JSON
+is a bug: open an issue or a pull request.
 
 **The cost of processing a crafted document.** A document built to be slow or to use a lot of
 memory has to reach a pipeline from a source you do not trust, which is outside the intended input.
