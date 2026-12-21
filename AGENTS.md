@@ -163,6 +163,7 @@ test('example', async t => {
 - Test file naming convention: `test-*.js` (or `test-types-*.ts`) in `tests/node/` (Node) or `tests/web/` (browser).
 - Tests are configured in `package.json` under the `"tape6"` section.
 - Property-based tests live in `tests/node/test-property-parser.js` (`tape-six-fast-check`, `t.prop()` over fast-check arbitraries): chunk-boundary invariance for the JSON and JSONC parsers, the two round-trips, and the edits of `ignore`, `replace`, and `filter` against a reference. A new streaming invariant belongs there, not in an example-based file.
+- The JSONTestSuite tests (`tests/node/test-json-test-suite-*.js`, `tests/node/test-jsonc-test-suite-*.js`) read byte-exact inputs from `tests/data/json-test-suite/`. They pin the outcome of every `i_` file and list the `n_` files that JSONC accepts. Don't format or re-encode the inputs. To refresh them from upstream, follow `tests/data/json-test-suite/README.md`.
 - Keep test files directly executable: `node tests/node/test-foo.js`.
 
 ## Token protocol
