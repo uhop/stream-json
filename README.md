@@ -64,9 +64,9 @@ const pipeline = chain([
   streamValues() // assemble each picked sub-tree
 ]);
 
-pipeline.on('data', ({value}) => console.log(value.name));
-// → Alice
-// → Bob
+pipeline.on('data', ({value}) => console.log(value));
+// → { name: 'Alice', id: 1 }
+// → { name: 'Bob', id: 2 }
 ```
 
 Each stage is a building block; `stream-chain` wires them into one stream and handles the streaming and backpressure. To read straight from a file you can drop `createReadStream` and use the Node-only [parseFile()](https://github.com/uhop/stream-json/wiki/parseFile); to write a stream back to disk, use [stringerToFile()](https://github.com/uhop/stream-json/wiki/stringerToFile). See [Recipes](https://github.com/uhop/stream-json/wiki/Recipes) for more.
