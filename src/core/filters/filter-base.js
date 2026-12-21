@@ -1,6 +1,6 @@
 // @ts-self-types="./filter-base.d.ts"
 
-import {flushable, many, none, stop, combineManyMut} from 'stream-chain/core';
+import {flushable, many, none, stop, isMany, getManyValues} from 'stream-chain/core';
 
 import PathMatcher from '../utils/path-matcher.js';
 import DEFAULT_MAX_DEPTH from '../utils/max-depth.js';
@@ -25,6 +25,16 @@ const checkableTokens = {
   optionalTokens = {endString: 'stringValue', endNumber: 'numberValue'};
 
 const defaultFilter = () => true;
+
+// in place: combineManyMut would wrap the same values in a new Many on every token
+const appendToken = (tokens, chunk) => {
+  if (tokens === none) return chunk;
+  if (isMany(tokens)) {
+    getManyValues(tokens).push(chunk);
+    return tokens;
+  }
+  return many([tokens, chunk]);
+};
 
 /** @type {any} */
 const filterBase =
@@ -148,7 +158,7 @@ const filterBase =
                 break;
             }
             if (state === 'accept') {
-              returnToken = combineManyMut(returnToken, chunk);
+              returnToken = appendToken(returnToken, chunk);
             }
             if (!depth) {
               if (once) {
@@ -165,7 +175,7 @@ const filterBase =
               returnToken = callTransition(chunk, state);
             }
             if (state === 'accept-value') {
-              returnToken = combineManyMut(returnToken, chunk);
+              returnToken = appendToken(returnToken, chunk);
             }
             if (chunk.name === endToken) {
               // these states are entered only for an end token with an optional token
@@ -206,7 +216,7 @@ const filterBase =
           if (stack.length > maxDepth) throw new RangeError(`filter: JSON nesting depth exceeds maxDepth (${maxDepth})`);
           if (resync) {
             state = 'all';
-            return combineManyMut(callTransition(chunk, defaultAction), chunk);
+            return appendToken(callTransition(chunk, defaultAction), chunk);
           }
           action = matcher.test(stack, chunk) ? specialAction : defaultAction;
         }
@@ -228,7 +238,7 @@ const filterBase =
               continue recheck;
             }
             if (transition) returnToken = callTransition(chunk, action);
-            returnToken = combineManyMut(returnToken, chunk);
+            returnToken = appendToken(returnToken, chunk);
             if (once && matched) state = 'pass';
             break;
           case 'accept':
@@ -238,7 +248,7 @@ const filterBase =
               continue recheck;
             }
             if (transition) returnToken = callTransition(chunk, action);
-            returnToken = combineManyMut(returnToken, chunk);
+            returnToken = appendToken(returnToken, chunk);
             if (once) state = 'pass';
             break;
           case 'reject':

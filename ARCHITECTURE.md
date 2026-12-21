@@ -228,7 +228,7 @@ src/stringer.js ── stream-chain (flushable, none, asStream)
 src/emitter.js ── node:stream (Writable), src/web/emitter.js
 src/web/emitter.js ── (global EventTarget, CustomEvent, WritableStream)
 
-src/filters/filter-base.js ── stream-chain (many, isMany, getManyValues, combineManyMut, none, flushable), core/utils/path-matcher.js, core/utils/max-depth.js
+src/filters/filter-base.js ── stream-chain (flushable, many, none, stop, isMany, getManyValues), core/utils/path-matcher.js, core/utils/max-depth.js
 src/core/utils/path-matcher.js ── (standalone, no imports)
 src/core/utils/max-depth.js ── (standalone, no imports)
 src/core/utils/max-packed-length.js ── (standalone, no imports)
