@@ -437,3 +437,20 @@ test.asPromise('replace: plain value through stringer', (t, resolve, reject) => 
     resolve();
   });
 });
+
+const edit = (text, stage) =>
+  new Promise((resolve, reject) => {
+    const chunks = [],
+      pipeline = chain([readString(text), parser(), stage, stringer()]);
+    pipeline.on('data', chunk => chunks.push(chunk));
+    pipeline.on('error', reject);
+    pipeline.on('end', () => resolve(chunks.join('')));
+  });
+
+test('replace: once closes the containers before the match', async t => {
+  t.equal(await edit('{"user":{"name":"bob"},"secret":"S","isAdmin":true}', replace({filter: 'secret', once: true})), '{"user":{"name":"bob"},"isAdmin":true}');
+  t.equal(
+    await edit('{"user":{"name":"bob"},"secret":"S","isAdmin":true}', replace({filter: 'secret', once: true, replacement: 'R'})),
+    '{"user":{"name":"bob"},"secret":"R","isAdmin":true}'
+  );
+});

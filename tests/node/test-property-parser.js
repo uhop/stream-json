@@ -16,6 +16,9 @@ import Assembler from '../../src/assembler.js';
 import {disassembler} from '../../src/disassembler.js';
 import {stringer} from '../../src/stringer.js';
 import {stringer as jsoncStringer} from '../../src/jsonc/stringer.js';
+import {ignore} from '../../src/filters/ignore.js';
+import {replace} from '../../src/filters/replace.js';
+import {filter} from '../../src/filters/filter.js';
 
 // a Buffer is split at byte offsets, inside UTF-8 sequences too
 const splitAt = (text, offsets) => {
@@ -490,5 +493,74 @@ test('parser: a mutated document is accepted or rejected as JSON.parse does', as
     },
     {numRuns: 300},
     'the same verdict, and the same value when accepted, at every split'
+  );
+});
+
+// a document as a tree: an array is {items}, an object is {entries}
+const documents = () =>
+  fc.letrec(tie => ({
+    node: fc.oneof({maxDepth: 3}, tie('leaf'), tie('array'), tie('object')),
+    leaf: fc.oneof(fc.constant(null), fc.boolean(), fc.integer(), fc.string({maxLength: 3})),
+    array: fc.array(tie('node'), {maxLength: 3}).map(items => ({items})),
+    object: fc.uniqueArray(fc.tuple(fc.constantFrom('a', 'b', 'c'), tie('node')), {maxLength: 3, selector: ([key]) => key}).map(entries => ({entries}))
+  })).object;
+
+const isContainer = node => node !== null && typeof node == 'object';
+
+const textOf = node => {
+  if (!isContainer(node)) return JSON.stringify(node);
+  if (node.items) return '[' + node.items.map(textOf).join(',') + ']';
+  return '{' + node.entries.map(([key, value]) => JSON.stringify(key) + ':' + textOf(value)).join(',') + '}';
+};
+
+const childPath = (path, key) => (path ? path + '.' + key : '' + key);
+
+// ignore and replace drop or swap the matched values; filter keeps them with their envelope
+const expectedEdit = (root, target, kind, once) => {
+  let done = false;
+  const matches = path => {
+    if (done || (path !== target && !path.startsWith(target + '.'))) return false;
+    done = once;
+    return true;
+  };
+  const edit = (node, path) => {
+    if (matches(path))
+      return kind === 'ignore' ? [] : kind === 'replace' ? [null] : [once && isContainer(node) ? (node.items ? {items: []} : {entries: []}) : node];
+    if (!isContainer(node)) return kind === 'filter' ? [] : [node];
+    if (node.items) {
+      const items = node.items.flatMap((item, i) => edit(item, childPath(path, i)));
+      return kind === 'filter' && !items.length ? [] : [{items}];
+    }
+    const entries = node.entries.flatMap(([key, value]) => edit(value, childPath(path, key)).map(kept => [key, kept]));
+    return kind === 'filter' && !entries.length ? [] : [{entries}];
+  };
+  return edit(root, '').map(textOf).join('');
+};
+
+const editedText = (chunks, stage) =>
+  new Promise((resolve, reject) => {
+    const out = [],
+      pipeline = chain([Readable.from(chunks), parser(), stage, stringer()]);
+    pipeline.on('data', text => out.push(text));
+    pipeline.on('error', reject);
+    pipeline.on('end', () => resolve(out.join('')));
+  });
+
+test('filters: the edited stream is the expected document', async t => {
+  const stages = {ignore: options => ignore(options), replace: options => replace({...options, replacement: null}), filter: options => filter(options)};
+  await t.prop(
+    [
+      documents(),
+      fc.array(fc.constantFrom('a', 'b', 'c', '0', '1'), {minLength: 1, maxLength: 3}).map(parts => parts.join('.')),
+      fc.constantFrom('ignore', 'replace', 'filter'),
+      fc.boolean(),
+      offsets()
+    ],
+    async (root, target, kind, once, cuts) => {
+      const text = textOf(root);
+      return (await editedText(splitAt(text, cuts), stages[kind]({filter: target, once}))) === expectedEdit(root, target, kind, once);
+    },
+    {numRuns: 500},
+    'once, at every split'
   );
 });

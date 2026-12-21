@@ -69,7 +69,14 @@ const filterBase =
       endToken = '',
       optionalToken = '',
       startTransition = false,
-      matched = false;
+      matched = false,
+      // after a once match: the next value takes its envelope from the transition, then the rest passes verbatim
+      resync = false;
+    const passRest = () => {
+      if (!transition) return 'all';
+      resync = true;
+      return 'check';
+    };
     return flushable(chunk => {
       // the flush; in 'all' the tokens passed verbatim, closers included
       if (chunk === none) return transition && state !== 'all' ? transition([], null, 'flush', sanitizedOptions) : none;
@@ -89,14 +96,14 @@ const filterBase =
               state = once && matched ? 'pass' : 'check';
               break;
             default:
-              state = once ? 'all' : 'check';
+              state = once ? passRest() : 'check';
               break;
           }
           optionalToken = '';
           return returnToken;
         }
         optionalToken = '';
-        state = once && matched ? (state === 'reject-value' ? 'all' : 'pass') : 'check';
+        state = once && matched ? (state === 'reject-value' ? passRest() : 'pass') : 'check';
       }
 
       /** @type {any} */
@@ -133,7 +140,7 @@ const filterBase =
             }
             if (!depth) {
               if (once) {
-                state = state === 'accept' ? 'pass' : 'all';
+                state = state === 'accept' ? 'pass' : passRest();
               } else {
                 state = 'check';
               }
@@ -185,6 +192,10 @@ const filterBase =
         let action = nonCheckableAction;
         if (checkableTokens[chunk.name] === 1) {
           if (stack.length > maxDepth) throw new RangeError(`filter: JSON nesting depth exceeds maxDepth (${maxDepth})`);
+          if (resync) {
+            state = 'all';
+            return combineManyMut(transition(stack, chunk, defaultAction, sanitizedOptions) || none, chunk);
+          }
           action = matcher.test(stack, chunk) ? specialAction : defaultAction;
         }
 
@@ -225,7 +236,7 @@ const filterBase =
               continue recheck;
             }
             if (transition) returnToken = transition(stack, chunk, action, sanitizedOptions);
-            if (once) state = 'all';
+            if (once) state = passRest();
             break;
           case 'pass':
             state = 'pass';

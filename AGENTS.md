@@ -162,7 +162,7 @@ test('example', async t => {
 - Test files use `tape-six`: `.js` for runtime tests, `.ts` for typed tests.
 - Test file naming convention: `test-*.js` (or `test-types-*.ts`) in `tests/node/` (Node) or `tests/web/` (browser).
 - Tests are configured in `package.json` under the `"tape6"` section.
-- Property-based tests live in `tests/node/test-property-parser.js` (`tape-six-fast-check`, `t.prop()` over fast-check arbitraries): chunk-boundary invariance for the JSON and JSONC parsers and the two round-trips. A new streaming invariant belongs there, not in an example-based file.
+- Property-based tests live in `tests/node/test-property-parser.js` (`tape-six-fast-check`, `t.prop()` over fast-check arbitraries): chunk-boundary invariance for the JSON and JSONC parsers, the two round-trips, and the edits of `ignore`, `replace`, and `filter` against a reference. A new streaming invariant belongs there, not in an example-based file.
 - Keep test files directly executable: `node tests/node/test-foo.js`.
 
 ## Token protocol

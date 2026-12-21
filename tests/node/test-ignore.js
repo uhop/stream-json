@@ -180,3 +180,23 @@ test.asPromise('ignore: default options keep keys for a streamer (#216)', (t, re
     resolve();
   });
 });
+
+const edit = (text, stage) =>
+  new Promise((resolve, reject) => {
+    const chunks = [],
+      pipeline = chain([readString(text), parser(), stage, stringer()]);
+    pipeline.on('data', chunk => chunks.push(chunk));
+    pipeline.on('error', reject);
+    pipeline.on('end', () => resolve(chunks.join('')));
+  });
+
+test('ignore: once closes the containers before the match', async t => {
+  t.equal(await edit('{"user":{"name":"bob"},"secret":"S","isAdmin":true}', ignore({filter: 'secret', once: true})), '{"user":{"name":"bob"},"isAdmin":true}');
+  t.equal(
+    await edit('{"user":{"name":"bob"},"secret":{"a":1},"isAdmin":true}', ignore({filter: 'secret', once: true})),
+    '{"user":{"name":"bob"},"isAdmin":true}'
+  );
+  t.equal(await edit('{"user":{"name":"bob"},"secret":"S","secret":"T"}', ignore({filter: 'secret', once: true})), '{"user":{"name":"bob"},"secret":"T"}');
+  t.equal(await edit('[{"x":1},"S","keep"]', ignore({filter: '1', once: true})), '[{"x":1},"keep"]');
+  t.equal(await edit('{"a":{"b":[1]},"secret":2}', ignore({filter: 'secret', once: true})), '{"a":{"b":[1]}}');
+});
