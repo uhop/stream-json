@@ -6,9 +6,9 @@ const filter = options => {
     stackDiffer = makeStackDiffer();
   return filterBase({
     specialAction,
-    transition(stack, chunk, action, options) {
+    transition(stack, chunk, action, options, keyLevel) {
       // an accepted object/array passes through whole, its end token included: do not track it as open
-      return stackDiffer(stack, action === 'accept' ? null : chunk, options);
+      return stackDiffer(stack, action === 'accept' ? null : chunk, options, keyLevel);
     }
   })(options);
 };

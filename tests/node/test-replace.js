@@ -447,6 +447,14 @@ const edit = (text, stage) =>
     pipeline.on('end', () => resolve(chunks.join('')));
   });
 
+test('replace: a repeated key is replayed', async t => {
+  t.equal(
+    await edit('{"role":"admin","role":"user","meta":{"v":1}}', replace({filter: 'meta', replacement: null})),
+    '{"role":"admin","role":"user","meta":null}'
+  );
+  t.equal(await edit('{"m":1,"m":2}', replace({filter: 'm', replacement: null})), '{"m":null,"m":null}');
+});
+
 test('replace: once closes the containers before the match', async t => {
   t.equal(await edit('{"user":{"name":"bob"},"secret":"S","isAdmin":true}', replace({filter: 'secret', once: true})), '{"user":{"name":"bob"},"isAdmin":true}');
   t.equal(

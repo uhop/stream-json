@@ -8,9 +8,9 @@ const ignore = options => {
   return filterBase({
     specialAction: 'reject',
     defaultAction: 'accept-token',
-    transition(stack, chunk, action, options) {
+    transition(stack, chunk, action, options, keyLevel) {
       if (action === 'reject' || action === 'reject-value') return none;
-      return stackDiffer(stack, chunk, options);
+      return stackDiffer(stack, chunk, options, keyLevel);
     }
   })(options);
 };

@@ -190,6 +190,13 @@ const edit = (text, stage) =>
     pipeline.on('end', () => resolve(chunks.join('')));
   });
 
+test('ignore: a repeated key is replayed', async t => {
+  t.equal(await edit('{"role":"admin","role":"user","meta":{"v":1}}', ignore({filter: 'meta'})), '{"role":"admin","role":"user"}');
+  t.equal(await edit('{"a":1,"m":0,"a":2}', ignore({filter: 'm'})), '{"a":1,"a":2}');
+  t.equal(await edit('{"a":{"x":1},"a":2,"m":3}', ignore({filter: 'm'})), '{"a":{"x":1},"a":2}');
+  t.equal(await edit('{"a":{"x":1},"a":{"x":2,"m":3}}', ignore({filter: 'a.m'})), '{"a":{"x":1},"a":{"x":2}}');
+});
+
 test('ignore: once closes the containers before the match', async t => {
   t.equal(await edit('{"user":{"name":"bob"},"secret":"S","isAdmin":true}', ignore({filter: 'secret', once: true})), '{"user":{"name":"bob"},"isAdmin":true}');
   t.equal(

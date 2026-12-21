@@ -63,11 +63,11 @@ const replace = options => {
   return filterBase({
     specialAction: 'reject',
     defaultAction: 'accept-token',
-    transition(stack, chunk, action, options) {
-      if (action !== 'reject' && action !== 'reject-value') return stackDiffer(stack, chunk, options);
+    transition(stack, chunk, action, options, keyLevel) {
+      if (action !== 'reject' && action !== 'reject-value') return stackDiffer(stack, chunk, options, keyLevel);
       let replacementTokens = replacement(stack, chunk, options);
       if (replacementTokens === none || (isMany(replacementTokens) && !getManyValues(replacementTokens).length)) return none;
-      return combineManyMut(stackDiffer(stack, null, options), replacementTokens);
+      return combineManyMut(stackDiffer(stack, null, options, keyLevel), replacementTokens);
     }
   })(options);
 };

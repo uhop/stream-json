@@ -65,12 +65,18 @@ declare namespace filterBase {
     defaultAction?: string;
     /** Action when the path cannot be checked (no packed key yet). */
     nonCheckableAction?: string;
-    /** Custom transition function called on each token to produce output. */
+    /**
+     * Custom transition function called on each token to produce output.
+     * `keyLevel` is the shallowest stack level whose key arrived since the
+     * previous call, even when it repeats the key before it; `Infinity` when
+     * none did. Pass it to a `makeStackDiffer` differ.
+     */
     transition?: (
       stack: (string | number | null)[],
       chunk: parser.Token | null,
       action: string,
-      options: FilterBaseOptions
+      options: FilterBaseOptions,
+      keyLevel: number
     ) => Many<parser.Token> | typeof none | void;
   }
 
@@ -80,7 +86,7 @@ declare namespace filterBase {
    */
   export function makeStackDiffer(
     previousStack?: (string | number | null)[]
-  ): (stack: (string | number | null)[], chunk: parser.Token | null, options?: FilterBaseOptions) => Many<parser.Token>;
+  ): (stack: (string | number | null)[], chunk: parser.Token | null, options?: FilterBaseOptions, keyLevel?: number) => Many<parser.Token>;
   /** Self-reference for `filterBase.filterBase === filterBase`. */
   export const filterBase: typeof import('./filter-base.js').default;
 }
@@ -95,12 +101,14 @@ type FilterBaseConfig = filterBase.FilterBaseConfig;
  * to reconstruct the surrounding JSON envelope between two stack positions.
  *
  * @param previousStack - Starting stack (defaults to empty — root).
- * @returns A function that, given the current stack, the current token, and
- * the filter options, returns a `Many<Token>` of the bridging structural tokens.
+ * @returns A function that, given the current stack, the current token, the
+ * filter options, and the transition's `keyLevel` (default `Infinity`), returns
+ * a `Many<Token>` of the bridging structural tokens. From `keyLevel` down, the
+ * differ treats the stack as new, so a repeated key is replayed.
  */
 declare function makeStackDiffer(
   previousStack?: (string | number | null)[]
-): (stack: (string | number | null)[], chunk: parser.Token | null, options?: FilterBaseOptions) => Many<parser.Token>;
+): (stack: (string | number | null)[], chunk: parser.Token | null, options?: FilterBaseOptions, keyLevel?: number) => Many<parser.Token>;
 
 export default filterBase;
 export {filterBase, makeStackDiffer};

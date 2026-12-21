@@ -71,15 +71,27 @@ const filterBase =
       startTransition = false,
       matched = false,
       // after a once match: the next value takes its envelope from the transition, then the rest passes verbatim
-      resync = false;
-    const passRest = () => {
-      if (!transition) return 'all';
-      resync = true;
-      return 'check';
-    };
+      resync = false,
+      // the shallowest level whose key arrived since the last transition: a repeated key is still a new property
+      keyLevel = Infinity;
+    const callTransition = (chunk, action) => {
+        const result = transition(stack, chunk, action, sanitizedOptions, keyLevel);
+        keyLevel = Infinity;
+        return result || none;
+      },
+      passRest = () => {
+        if (!transition) return 'all';
+        resync = true;
+        return 'check';
+      },
+      setKey = key => {
+        const level = stack.length - 1;
+        stack[level] = key;
+        if (level < keyLevel) keyLevel = level;
+      };
     return flushable(chunk => {
       // the flush; in 'all' the tokens passed verbatim, closers included
-      if (chunk === none) return transition && state !== 'all' ? transition([], null, 'flush', sanitizedOptions) : none;
+      if (chunk === none) return transition && state !== 'all' ? transition([], null, 'flush', sanitizedOptions, keyLevel) : none;
 
       // process the optional value token (unfinished)
       if (optionalToken) {
@@ -88,7 +100,7 @@ const filterBase =
           let returnToken = none;
           switch (state) {
             case 'process-key':
-              stack[stack.length - 1] = chunk.value;
+              setKey(chunk.value);
               state = 'check';
               break;
             case 'accept-value':
@@ -123,7 +135,7 @@ const filterBase =
           case 'reject':
             if (startTransition) {
               startTransition = false;
-              returnToken = transition(stack, chunk, state, sanitizedOptions) || none;
+              returnToken = callTransition(chunk, state);
             }
             switch (chunk.name) {
               case 'startObject':
@@ -150,7 +162,7 @@ const filterBase =
           case 'reject-value':
             if (startTransition) {
               startTransition = false;
-              returnToken = transition(stack, chunk, state, sanitizedOptions) || none;
+              returnToken = callTransition(chunk, state);
             }
             if (state === 'accept-value') {
               returnToken = combineManyMut(returnToken, chunk);
@@ -184,7 +196,7 @@ const filterBase =
               break;
           }
         } else {
-          if (chunk.name === 'keyValue') stack[stack.length - 1] = chunk.value;
+          if (chunk.name === 'keyValue') setKey(chunk.value);
         }
         previousToken = chunk.name;
 
@@ -194,7 +206,7 @@ const filterBase =
           if (stack.length > maxDepth) throw new RangeError(`filter: JSON nesting depth exceeds maxDepth (${maxDepth})`);
           if (resync) {
             state = 'all';
-            return combineManyMut(transition(stack, chunk, defaultAction, sanitizedOptions) || none, chunk);
+            return combineManyMut(callTransition(chunk, defaultAction), chunk);
           }
           action = matcher.test(stack, chunk) ? specialAction : defaultAction;
         }
@@ -215,7 +227,7 @@ const filterBase =
               startTransition = !!transition;
               continue recheck;
             }
-            if (transition) returnToken = transition(stack, chunk, action, sanitizedOptions);
+            if (transition) returnToken = callTransition(chunk, action);
             returnToken = combineManyMut(returnToken, chunk);
             if (once && matched) state = 'pass';
             break;
@@ -225,7 +237,7 @@ const filterBase =
               startTransition = !!transition;
               continue recheck;
             }
-            if (transition) returnToken = transition(stack, chunk, action, sanitizedOptions);
+            if (transition) returnToken = callTransition(chunk, action);
             returnToken = combineManyMut(returnToken, chunk);
             if (once) state = 'pass';
             break;
@@ -235,7 +247,7 @@ const filterBase =
               startTransition = !!transition;
               continue recheck;
             }
-            if (transition) returnToken = transition(stack, chunk, action, sanitizedOptions);
+            if (transition) returnToken = callTransition(chunk, action);
             if (once) state = passRest();
             break;
           case 'pass':
@@ -268,12 +280,16 @@ const filterBase =
 
 const makeStackDiffer =
   (previousStack = []) =>
-  (stack, chunk, options) => {
+  (stack, chunk, options, keyLevel = Infinity) => {
     const returnTokens = [];
 
-    // find the common part
+    // find the common part; a level whose key arrived anew differs even when the key repeats
     let commonLength = 0;
-    for (const n = Math.min(stack.length, previousStack.length); commonLength < n && stack[commonLength] === previousStack[commonLength]; ++commonLength);
+    for (
+      const n = Math.min(stack.length, previousStack.length, keyLevel);
+      commonLength < n && stack[commonLength] === previousStack[commonLength];
+      ++commonLength
+    );
 
     // close old objects
     for (let i = previousStack.length - 1; i > commonLength; --i) {

@@ -498,13 +498,14 @@ The foundation for all filters. Advanced usage for building custom filters.
 ```js
 import {filterBase, makeStackDiffer} from 'stream-json/filters/filter-base.js';
 
+const stackDiffer = makeStackDiffer();
 const myFilter = filterBase({
   specialAction: 'accept',   // action for matching tokens
   defaultAction: 'ignore',   // action for non-matching tokens
   nonCheckableAction: 'process-key', // action for structural tokens
-  transition(stack, chunk, action, options) {
+  transition(stack, chunk, action, options, keyLevel) {
     // optional: produce extra tokens on state transitions
-    return stackDiffer(stack, chunk, options);
+    return stackDiffer(stack, chunk, options, keyLevel);
   }
 });
 
@@ -513,14 +514,14 @@ const configured = myFilter({filter: 'data'});
 
 ### makeStackDiffer(previousStack?)
 
-Named export from `stream-json/filters/filter-base.js`. Returns a function `(stack, chunk, options) => Many<Token>` that emits the structural tokens needed to bridge two stack positions in the output stream (open/close objects + arrays, replay packed/streamed keys). Used internally by `filter` and `replace`; exposed for custom filters built on top of `filterBase`.
+Named export from `stream-json/filters/filter-base.js`. Returns a function `(stack, chunk, options, keyLevel) => Many<Token>` that emits the structural tokens needed to bridge two stack positions in the output stream (open/close objects + arrays, replay packed/streamed keys). Used internally by `filter`, `ignore`, and `replace`; exposed for custom filters built on top of `filterBase`. `keyLevel` is the fifth argument `filterBase` passes to a transition: the shallowest stack level whose key arrived since the previous call, even when it repeats the key before it. From that level down the differ treats the position as new, so a repeated key is replayed; the default, `Infinity`, compares the stacks alone.
 
 ```js
 import {makeStackDiffer} from 'stream-json/filters/filter-base.js';
 
 const differ = makeStackDiffer(/* previousStack */ []);
 // Inside a custom filter's `transition`:
-//   return differ(stack, chunk, options);
+//   return differ(stack, chunk, options, keyLevel);
 ```
 
 The differ honors `streamKeys`, `streamValues`, and `pathSeparator` from the filter's options. It always replays `keyValue`; the streamed form follows `streamKeys`, which by default mirrors upstream.

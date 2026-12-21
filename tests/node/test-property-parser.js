@@ -496,13 +496,13 @@ test('parser: a mutated document is accepted or rejected as JSON.parse does', as
   );
 });
 
-// a document as a tree: an array is {items}, an object is {entries}
+// a document that can repeat a key, which JSON.parse would collapse: an array is {items}, an object is {entries}
 const documents = () =>
   fc.letrec(tie => ({
     node: fc.oneof({maxDepth: 3}, tie('leaf'), tie('array'), tie('object')),
     leaf: fc.oneof(fc.constant(null), fc.boolean(), fc.integer(), fc.string({maxLength: 3})),
     array: fc.array(tie('node'), {maxLength: 3}).map(items => ({items})),
-    object: fc.uniqueArray(fc.tuple(fc.constantFrom('a', 'b', 'c'), tie('node')), {maxLength: 3, selector: ([key]) => key}).map(entries => ({entries}))
+    object: fc.array(fc.tuple(fc.constantFrom('a', 'b', 'c'), tie('node')), {maxLength: 4}).map(entries => ({entries}))
   })).object;
 
 const isContainer = node => node !== null && typeof node == 'object';
@@ -561,6 +561,6 @@ test('filters: the edited stream is the expected document', async t => {
       return (await editedText(splitAt(text, cuts), stages[kind]({filter: target, once}))) === expectedEdit(root, target, kind, once);
     },
     {numRuns: 500},
-    'once, at every split'
+    'repeated keys and once, at every split'
   );
 });

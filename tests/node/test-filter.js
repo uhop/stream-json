@@ -216,3 +216,19 @@ test.asPromise('filter: packKeys: false is ignored, keys stay packed (#216)', (t
 
   pipeline.resume();
 });
+
+const edit = (text, stage) =>
+  new Promise((resolve, reject) => {
+    const chunks = [],
+      pipeline = chain([readString(text), parser(), stage, stringer()]);
+    pipeline.on('data', chunk => chunks.push(chunk));
+    pipeline.on('error', reject);
+    pipeline.on('end', () => resolve(chunks.join('')));
+  });
+
+test('filter: a repeated key is replayed', async t => {
+  t.equal(await edit('{"role":"admin","role":"user"}', filter({filter: () => true})), '{"role":"admin","role":"user"}');
+  t.equal(await edit('{"a":{"x":1},"a":{"x":2}}', filter({filter: 'a.x'})), '{"a":{"x":1},"a":{"x":2}}');
+  t.equal(await edit('{"a":[1],"a":[2]}', filter({filter: 'a.0'})), '{"a":[1],"a":[2]}');
+  t.equal(await edit('{"a":{"x":1},"a":{"x":2}}', filter({filter: 'a', acceptObjects: true})), '{"a":{"x":1},"a":{"x":2}}');
+});
