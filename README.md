@@ -60,7 +60,7 @@ import fs from 'node:fs';
 const pipeline = chain([
   fs.createReadStream('depts.json'),
   parser(),
-  pick({filter: /^departments\.\d+\.head\b/}), // every department's "head" subobject
+  pick({filter: /^departments\.\d+\.head$/}), // every department's "head" subobject
   streamValues() // assemble each picked sub-tree
 ]);
 
