@@ -7,14 +7,15 @@ import {chain} from 'stream-chain/web';
 import {parser} from '../../src/web/parser.js';
 import FlexAssembler, {flexAssembler} from '../../src/web/utils/flex-assembler.js';
 
-import {readWebString, drain} from '../web-helpers.js';
+import {readWebString, drain, watchEnd} from '../web-helpers.js';
 
 test.asPromise('flexAssembler (web): no rules matches Assembler', async (t, resolve, reject) => {
   try {
     const json = JSON.stringify({a: 1, b: [2, 3], c: {d: true, e: null}});
     const pipeline = chain([readWebString(json), parser({streamValues: false})]);
-    const asm = FlexAssembler.connectTo(pipeline.readable);
-    await new Promise(r => setTimeout(r, 30));
+    const {readable, ended} = watchEnd(pipeline.readable);
+    const asm = FlexAssembler.connectTo(readable);
+    await ended;
     t.deepEqual(asm.current, JSON.parse(json));
     resolve();
   } catch (e) {
@@ -26,10 +27,11 @@ test.asPromise('flexAssembler (web): object rule — Map', async (t, resolve, re
   try {
     const json = JSON.stringify({a: 1, b: {c: 2}});
     const pipeline = chain([readWebString(json), parser({streamValues: false})]);
-    const asm = FlexAssembler.connectTo(pipeline.readable, {
+    const {readable, ended} = watchEnd(pipeline.readable);
+    const asm = FlexAssembler.connectTo(readable, {
       objectRules: [{filter: () => true, create: () => new Map(), add: (m, k, v) => m.set(k, v)}]
     });
-    await new Promise(r => setTimeout(r, 30));
+    await ended;
     t.ok(asm.current instanceof Map);
     t.equal(asm.current.get('a'), 1);
     t.ok(asm.current.get('b') instanceof Map);
@@ -44,10 +46,11 @@ test.asPromise('flexAssembler (web): array rule — Set', async (t, resolve, rej
   try {
     const json = JSON.stringify({tags: [1, 2, 2, 3]});
     const pipeline = chain([readWebString(json), parser({streamValues: false})]);
-    const asm = FlexAssembler.connectTo(pipeline.readable, {
+    const {readable, ended} = watchEnd(pipeline.readable);
+    const asm = FlexAssembler.connectTo(readable, {
       arrayRules: [{filter: () => true, create: () => new Set(), add: (s, v) => s.add(v)}]
     });
-    await new Promise(r => setTimeout(r, 30));
+    await ended;
     t.ok(asm.current.tags instanceof Set);
     t.equal(asm.current.tags.size, 3);
     t.deepEqual([...asm.current.tags], [1, 2, 3]);
@@ -61,10 +64,11 @@ test.asPromise('flexAssembler (web): root-level custom object', async (t, resolv
   try {
     const json = JSON.stringify({a: 1, b: 2});
     const pipeline = chain([readWebString(json), parser({streamValues: false})]);
-    const asm = FlexAssembler.connectTo(pipeline.readable, {
+    const {readable, ended} = watchEnd(pipeline.readable);
+    const asm = FlexAssembler.connectTo(readable, {
       objectRules: [{filter: () => true, create: () => new Map(), add: (m, k, v) => m.set(k, v)}]
     });
-    await new Promise(r => setTimeout(r, 30));
+    await ended;
     t.ok(asm.current instanceof Map);
     t.equal(asm.current.get('a'), 1);
     t.equal(asm.current.get('b'), 2);
@@ -78,10 +82,11 @@ test.asPromise('flexAssembler (web): root-level array as Set', async (t, resolve
   try {
     const json = JSON.stringify([1, 2, 2, 3]);
     const pipeline = chain([readWebString(json), parser({streamValues: false})]);
-    const asm = FlexAssembler.connectTo(pipeline.readable, {
+    const {readable, ended} = watchEnd(pipeline.readable);
+    const asm = FlexAssembler.connectTo(readable, {
       arrayRules: [{filter: () => true, create: () => new Set(), add: (s, v) => s.add(v)}]
     });
-    await new Promise(r => setTimeout(r, 30));
+    await ended;
     t.ok(asm.current instanceof Set);
     t.deepEqual([...asm.current], [1, 2, 3]);
     resolve();
@@ -94,11 +99,12 @@ test.asPromise('flexAssembler (web): nested custom objects (Map containing Set)'
   try {
     const json = JSON.stringify({items: [1, 2, 2], meta: {x: 10}});
     const pipeline = chain([readWebString(json), parser({streamValues: false})]);
-    const asm = FlexAssembler.connectTo(pipeline.readable, {
+    const {readable, ended} = watchEnd(pipeline.readable);
+    const asm = FlexAssembler.connectTo(readable, {
       objectRules: [{filter: () => true, create: () => new Map(), add: (m, k, v) => m.set(k, v)}],
       arrayRules: [{filter: () => true, create: () => new Set(), add: (s, v) => s.add(v)}]
     });
-    await new Promise(r => setTimeout(r, 30));
+    await ended;
     t.ok(asm.current instanceof Map);
     t.ok(asm.current.get('items') instanceof Set);
     t.deepEqual([...asm.current.get('items')], [1, 2]);
@@ -114,7 +120,8 @@ test.asPromise('flexAssembler (web): finalize callback', async (t, resolve, reje
   try {
     const json = JSON.stringify({x: 1, y: 2});
     const pipeline = chain([readWebString(json), parser({streamValues: false})]);
-    const asm = FlexAssembler.connectTo(pipeline.readable, {
+    const {readable, ended} = watchEnd(pipeline.readable);
+    const asm = FlexAssembler.connectTo(readable, {
       objectRules: [
         {
           filter: () => true,
@@ -126,7 +133,7 @@ test.asPromise('flexAssembler (web): finalize callback', async (t, resolve, reje
         }
       ]
     });
-    await new Promise(r => setTimeout(r, 30));
+    await ended;
     t.ok(Object.isFrozen(asm.current));
     t.equal(asm.current.x, 1);
     t.equal(asm.current.y, 2);
@@ -140,11 +147,12 @@ test.asPromise('flexAssembler (web): reviver composes with custom containers', a
   try {
     const json = JSON.stringify({a: 1, b: 2});
     const pipeline = chain([readWebString(json), parser({streamValues: false})]);
-    const asm = FlexAssembler.connectTo(pipeline.readable, {
+    const {readable, ended} = watchEnd(pipeline.readable);
+    const asm = FlexAssembler.connectTo(readable, {
       objectRules: [{filter: () => true, create: () => new Map(), add: (m, k, v) => m.set(k, v)}],
       reviver: (_k, v) => (typeof v === 'number' ? v * 10 : v)
     });
-    await new Promise(r => setTimeout(r, 30));
+    await ended;
     t.ok(asm.current instanceof Map);
     t.equal(asm.current.get('a'), 10);
     t.equal(asm.current.get('b'), 20);
@@ -158,11 +166,12 @@ test.asPromise('flexAssembler (web): reviver undefined skips add', async (t, res
   try {
     const json = JSON.stringify({a: 1, b: 2, c: 3});
     const pipeline = chain([readWebString(json), parser({streamValues: false})]);
-    const asm = FlexAssembler.connectTo(pipeline.readable, {
+    const {readable, ended} = watchEnd(pipeline.readable);
+    const asm = FlexAssembler.connectTo(readable, {
       objectRules: [{filter: () => true, create: () => new Map(), add: (m, k, v) => m.set(k, v)}],
       reviver: (k, v) => (k === 'b' ? undefined : v)
     });
-    await new Promise(r => setTimeout(r, 30));
+    await ended;
     t.ok(asm.current instanceof Map);
     t.equal(asm.current.get('a'), 1);
     t.ok(!asm.current.has('b'));
@@ -177,10 +186,11 @@ test.asPromise('flexAssembler (web): string filter', async (t, resolve, reject) 
   try {
     const json = JSON.stringify({data: {x: 1, y: 2}, other: {z: 3}});
     const pipeline = chain([readWebString(json), parser({streamValues: false})]);
-    const asm = FlexAssembler.connectTo(pipeline.readable, {
+    const {readable, ended} = watchEnd(pipeline.readable);
+    const asm = FlexAssembler.connectTo(readable, {
       objectRules: [{filter: 'data', create: () => new Map(), add: (m, k, v) => m.set(k, v)}]
     });
-    await new Promise(r => setTimeout(r, 30));
+    await ended;
     t.equal(typeof asm.current, 'object');
     t.ok(!(asm.current instanceof Map));
     t.ok(asm.current.data instanceof Map);
@@ -196,10 +206,11 @@ test.asPromise('flexAssembler (web): RegExp filter', async (t, resolve, reject) 
   try {
     const json = JSON.stringify({items: [{name: 'a'}, {name: 'b'}]});
     const pipeline = chain([readWebString(json), parser({streamValues: false})]);
-    const asm = FlexAssembler.connectTo(pipeline.readable, {
+    const {readable, ended} = watchEnd(pipeline.readable);
+    const asm = FlexAssembler.connectTo(readable, {
       objectRules: [{filter: /^items\.\d+$/, create: () => new Map(), add: (m, k, v) => m.set(k, v)}]
     });
-    await new Promise(r => setTimeout(r, 30));
+    await ended;
     t.ok(!(asm.current instanceof Map));
     t.ok(Array.isArray(asm.current.items));
     t.ok(asm.current.items[0] instanceof Map);
@@ -216,10 +227,11 @@ test.asPromise('flexAssembler (web): function filter with path', async (t, resol
   try {
     const json = JSON.stringify({a: {deep: 1}, b: {deep: 2}});
     const pipeline = chain([readWebString(json), parser({streamValues: false})]);
-    const asm = FlexAssembler.connectTo(pipeline.readable, {
+    const {readable, ended} = watchEnd(pipeline.readable);
+    const asm = FlexAssembler.connectTo(readable, {
       objectRules: [{filter: path => path.length === 1 && path[0] === 'a', create: () => new Map(), add: (m, k, v) => m.set(k, v)}]
     });
-    await new Promise(r => setTimeout(r, 30));
+    await ended;
     t.ok(asm.current.a instanceof Map);
     t.equal(asm.current.a.get('deep'), 1);
     t.ok(!(asm.current.b instanceof Map));
@@ -234,11 +246,12 @@ test.asPromise('flexAssembler (web): pathSeparator option', async (t, resolve, r
   try {
     const json = JSON.stringify({data: {x: 1}});
     const pipeline = chain([readWebString(json), parser({streamValues: false})]);
-    const asm = FlexAssembler.connectTo(pipeline.readable, {
+    const {readable, ended} = watchEnd(pipeline.readable);
+    const asm = FlexAssembler.connectTo(readable, {
       pathSeparator: '/',
       objectRules: [{filter: 'data', create: () => new Map(), add: (m, k, v) => m.set(k, v)}]
     });
-    await new Promise(r => setTimeout(r, 30));
+    await ended;
     t.ok(asm.current.data instanceof Map);
     t.equal(asm.current.data.get('x'), 1);
     resolve();
@@ -251,8 +264,9 @@ test.asPromise('flexAssembler (web): numberAsString option', async (t, resolve, 
   try {
     const json = JSON.stringify({a: 1, b: 2});
     const pipeline = chain([readWebString(json), parser({streamValues: false})]);
-    const asm = FlexAssembler.connectTo(pipeline.readable, {numberAsString: true});
-    await new Promise(r => setTimeout(r, 30));
+    const {readable, ended} = watchEnd(pipeline.readable);
+    const asm = FlexAssembler.connectTo(readable, {numberAsString: true});
+    await ended;
     t.deepEqual(asm.current, {a: '1', b: '2'});
     resolve();
   } catch (e) {
@@ -280,23 +294,17 @@ test.asPromise('flexAssembler (web): tapChain', async (t, resolve, reject) => {
   }
 });
 
-test.asPromise('flexAssembler (web): connectTo fires onDone', async (t, resolve, reject) => {
-  try {
-    const json = JSON.stringify({x: 1});
-    const pipeline = chain([readWebString(json), parser({streamValues: false})]);
-    const asm = new FlexAssembler({
-      objectRules: [{filter: () => true, create: () => new Map(), add: (m, k, v) => m.set(k, v)}],
-      onDone: a => {
-        t.ok(a.current instanceof Map);
-        t.equal(a.current.get('x'), 1);
-        resolve();
-      }
-    });
-
-    asm.connectTo(pipeline.readable);
-  } catch (e) {
-    reject(e);
-  }
+test('flexAssembler (web): connectTo fires onDone', async t => {
+  const {readable, ended} = watchEnd(chain([readWebString('{"x":1}'), parser({streamValues: false})]).readable),
+    values = [];
+  new FlexAssembler({
+    objectRules: [{filter: () => true, create: () => new Map(), add: (m, k, v) => m.set(k, v)}],
+    onDone: asm => values.push(asm.current)
+  }).connectTo(readable);
+  await ended;
+  t.equal(values.length, 1);
+  t.ok(values[0] instanceof Map);
+  t.equal(values[0]?.get('x'), 1);
 });
 
 test.asPromise('flexAssembler (web): jsonStreaming with multiple values', async (t, resolve, reject) => {
@@ -309,8 +317,9 @@ test.asPromise('flexAssembler (web): jsonStreaming with multiple values', async 
 
     const json = '{"a":1} {"b":2} {"c":3}';
     const pipeline = chain([readWebString(json), parser({jsonStreaming: true, streamValues: false})]);
-    asm.connectTo(pipeline.readable);
-    await new Promise(r => setTimeout(r, 30));
+    const {readable, ended} = watchEnd(pipeline.readable);
+    asm.connectTo(readable);
+    await ended;
     t.equal(results.length, 3);
     t.ok(results.every(r => r instanceof Map));
     t.equal(results[0].get('a'), 1);
@@ -326,7 +335,8 @@ test.asPromise('flexAssembler (web): first matching rule wins', async (t, resolv
   try {
     const json = JSON.stringify({a: 1});
     const pipeline = chain([readWebString(json), parser({streamValues: false})]);
-    const asm = FlexAssembler.connectTo(pipeline.readable, {
+    const {readable, ended} = watchEnd(pipeline.readable);
+    const asm = FlexAssembler.connectTo(readable, {
       objectRules: [
         {filter: () => true, create: () => new Map(), add: (m, k, v) => m.set(k, v)},
         {
@@ -336,7 +346,7 @@ test.asPromise('flexAssembler (web): first matching rule wins', async (t, resolv
         }
       ]
     });
-    await new Promise(r => setTimeout(r, 30));
+    await ended;
     t.ok(asm.current instanceof Map);
     resolve();
   } catch (e) {
@@ -350,6 +360,7 @@ test.asPromise('flexAssembler (web): depth and path', async (t, resolve, reject)
     const paths = [];
     const json = JSON.stringify({a: {b: 1}});
     const pipeline = chain([readWebString(json), parser({streamValues: false})]);
+    const {readable, ended} = watchEnd(pipeline.readable);
     const asm = new FlexAssembler();
 
     const origKV = asm.keyValue.bind(asm);
@@ -359,8 +370,8 @@ test.asPromise('flexAssembler (web): depth and path', async (t, resolve, reject)
       paths.push(this.path);
     };
 
-    asm.connectTo(pipeline.readable);
-    await new Promise(r => setTimeout(r, 30));
+    asm.connectTo(readable);
+    await ended;
     t.equal(depths[0], 1);
     t.deepEqual(paths[0], []);
     t.equal(depths[1], 2);
@@ -381,8 +392,9 @@ test.asPromise('flexAssembler (web): reviver root call', async (t, resolve, reje
 
     const json = JSON.stringify({a: 1});
     const pipeline = chain([readWebString(json), parser({streamValues: false})]);
-    FlexAssembler.connectTo(pipeline.readable, {reviver});
-    await new Promise(r => setTimeout(r, 30));
+    const {readable, ended} = watchEnd(pipeline.readable);
+    FlexAssembler.connectTo(readable, {reviver});
+    await ended;
     const rootCall = calls.find(c => c.key === '');
     t.ok(rootCall);
     t.deepEqual(rootCall.value, {a: 1});
@@ -396,10 +408,11 @@ test.asPromise('flexAssembler (web): string filter matches descendants', async (
   try {
     const json = JSON.stringify({data: {inner: {x: 1}}});
     const pipeline = chain([readWebString(json), parser({streamValues: false})]);
-    const asm = FlexAssembler.connectTo(pipeline.readable, {
+    const {readable, ended} = watchEnd(pipeline.readable);
+    const asm = FlexAssembler.connectTo(readable, {
       objectRules: [{filter: 'data', create: () => new Map(), add: (m, k, v) => m.set(k, v)}]
     });
-    await new Promise(r => setTimeout(r, 30));
+    await ended;
     t.ok(asm.current.data instanceof Map);
     t.ok(asm.current.data.get('inner') instanceof Map);
     t.equal(asm.current.data.get('inner').get('x'), 1);

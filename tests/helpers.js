@@ -4,7 +4,7 @@ import {Readable, Writable} from 'node:stream';
 
 import {chunksOf} from './web-helpers.js';
 
-export {Counter, chunksOf, delay, drain, everySplit, readWebString, webStreamToArray, writeAndCollect} from './web-helpers.js';
+export {Counter, chunksOf, drain, everySplit, readWebString, watchEnd, webStreamToArray, writeAndCollect} from './web-helpers.js';
 export {default as default} from './web-helpers.js';
 
 export const readString = (input, quant, options) =>

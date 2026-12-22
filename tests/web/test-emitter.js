@@ -8,7 +8,7 @@ import {parser} from '../../src/web/parser.js';
 import emitter from '../../src/web/emitter.js';
 import emit from '../../src/web/utils/emit.js';
 
-import {readWebString, Counter} from '../web-helpers.js';
+import {readWebString, Counter, watchEnd} from '../web-helpers.js';
 
 const sample = {
   a: [[[]]],
@@ -59,12 +59,12 @@ test.asPromise('emitter (web): emit utility', async (t, resolve, reject) => {
     Counter.walk(sample, plain);
 
     const pipeline = chain([readWebString(JSON.stringify(sample)), parser({streamValues: false})]);
-    const target = emit(pipeline.readable);
+    const {readable, ended} = watchEnd(pipeline.readable);
+    const target = emit(readable);
     const observed = new Counter();
     walkInto(target, observed);
 
-    // Allow the auto-piped pump to drain.
-    await new Promise(r => setTimeout(r, 30));
+    await ended;
     t.deepEqual(observed, plain);
     resolve();
   } catch (err) {
@@ -97,12 +97,12 @@ test('emitter (web): asWebStream === emitter (self-alias)', t => {
   t.equal(emitter.asWebStream, emitter, 'asWebStream is a self-alias for the factory');
 });
 
-test.asPromise('emitter (web): emit utility dispatches an error event when the stream fails', async (t, resolve, reject) => {
+test.asPromise('emitter (web): emit utility dispatches an error event when the stream fails', {timeout: 5000}, async (t, resolve, reject) => {
   try {
     const target = emit(chain([readWebString('{"a":'), parser()]).readable);
     const error = await new Promise(r => {
       target.addEventListener('error', ev => r(ev.detail));
-      setTimeout(() => r(null), 100);
+      t.signal.addEventListener('abort', () => r(null));
     });
     t.ok(error instanceof Error, 'the failure arrives as an error event carrying the error');
     resolve();

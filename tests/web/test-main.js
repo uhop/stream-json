@@ -6,7 +6,7 @@ import test from 'tape-six';
 import parserWebStream from '../../src/web/index.js';
 import emit from '../../src/web/utils/emit.js';
 
-import {readWebString, Counter} from '../web-helpers.js';
+import {readWebString, Counter, watchEnd} from '../web-helpers.js';
 
 const sample = {
   a: [[[]]],
@@ -30,7 +30,8 @@ test.asPromise('main source test (web)', async (t, resolve, reject) => {
 
     const {readable, writable} = parserWebStream();
     readWebString(JSON.stringify(sample)).pipeTo(writable);
-    const target = emit(readable);
+    const watched = watchEnd(readable);
+    const target = emit(watched.readable);
 
     target.addEventListener('startObject', () => ++observed.objects);
     target.addEventListener('keyValue', () => ++observed.keys);
@@ -41,7 +42,7 @@ test.asPromise('main source test (web)', async (t, resolve, reject) => {
     target.addEventListener('numberValue', () => ++observed.numbers);
     target.addEventListener('stringValue', () => ++observed.strings);
 
-    await new Promise(r => setTimeout(r, 30));
+    await watched.ended;
     t.deepEqual(plain, observed);
     resolve();
   } catch (err) {

@@ -33,6 +33,31 @@ export const readWebString = (input, quant) => {
   });
 };
 
+// For a consumer that gives nothing to await, such as `connectTo()` or `emit()`:
+// `ended` settles once the consumer has taken every chunk and asks for more.
+export const watchEnd = source => {
+  const reader = source.getReader(),
+    {promise: ended, resolve, reject} = Promise.withResolvers();
+  const readable = new ReadableStream(
+    {
+      async pull(controller) {
+        try {
+          const {done, value} = await reader.read();
+          if (!done) return controller.enqueue(value);
+          controller.close();
+          resolve();
+        } catch (error) {
+          controller.error(error);
+          reject(error);
+        }
+      }
+    },
+    // no read-ahead: a pull means that the consumer is done with the last chunk
+    {highWaterMark: 0}
+  );
+  return {readable, ended};
+};
+
 // Drain any async-iterable token / chunk source to an array. Substrate-agnostic:
 // works on a Node `Duplex` (iterable via `[Symbol.asyncIterator]` since Node 10)
 // AND on a `stream-chain/web` chain output (which exposes `.readable` —
@@ -47,19 +72,6 @@ export const drain = async source => {
   for await (const chunk of readable) out.push(chunk);
   return out;
 };
-
-export const delay =
-  (fn, ms = 20) =>
-  (...args) =>
-    new Promise((resolve, reject) => {
-      setTimeout(() => {
-        try {
-          resolve(fn(...args));
-        } catch (error) {
-          reject(error);
-        }
-      }, ms);
-    });
 
 export const webStreamToArray = array =>
   new WritableStream({

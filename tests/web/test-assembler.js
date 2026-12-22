@@ -7,7 +7,7 @@ import {chain} from 'stream-chain/web';
 import parserWebStream, {parser} from '../../src/web/index.js';
 import Assembler, {assembler} from '../../src/web/assembler.js';
 
-import {readWebString, drain} from '../web-helpers.js';
+import {readWebString, drain, watchEnd} from '../web-helpers.js';
 
 const sample = {
   a: [[[]]],
@@ -26,9 +26,9 @@ const sample = {
 test.asPromise('assembler (web): general', async (t, resolve, reject) => {
   try {
     const pipeline = chain([readWebString(JSON.stringify(sample)), parser()]);
-    const asm = Assembler.connectTo(pipeline.readable);
-    // Allow the async pump in connectTo to drain.
-    await new Promise(r => setTimeout(r, 30));
+    const {readable, ended} = watchEnd(pipeline.readable);
+    const asm = Assembler.connectTo(readable);
+    await ended;
     t.deepEqual(asm.current, sample);
     resolve();
   } catch (e) {
@@ -39,8 +39,9 @@ test.asPromise('assembler (web): general', async (t, resolve, reject) => {
 test.asPromise('assembler (web): no streaming', async (t, resolve, reject) => {
   try {
     const pipeline = chain([readWebString(JSON.stringify(sample)), parser({streamValues: false})]);
-    const asm = Assembler.connectTo(pipeline.readable);
-    await new Promise(r => setTimeout(r, 30));
+    const {readable, ended} = watchEnd(pipeline.readable);
+    const asm = Assembler.connectTo(readable);
+    await ended;
     t.deepEqual(asm.current, sample);
     resolve();
   } catch (e) {
@@ -53,8 +54,9 @@ test.asPromise('assembler (web): json stream primitives', async (t, resolve, rej
     const pattern = [1, 2, 'zzz', 'z\'z"z', null, true, false, 1, [], null, {}, true, {a: 'b'}];
     const result = [];
     const pipeline = chain([readWebString(pattern.map(v => JSON.stringify(v)).join(' ')), parser({jsonStreaming: true})]);
-    Assembler.connectTo(pipeline.readable, {onDone: asm => result.push(asm.current)});
-    await new Promise(r => setTimeout(r, 30));
+    const {readable, ended} = watchEnd(pipeline.readable);
+    Assembler.connectTo(readable, {onDone: asm => result.push(asm.current)});
+    await ended;
     t.deepEqual(result, pattern);
     resolve();
   } catch (e) {
@@ -78,8 +80,9 @@ test.asPromise('assembler (web): reviver', async (t, resolve, reject) => {
     const shouldBe = JSON.parse(json, reviver);
 
     const pipeline = chain([readWebString(json), parser({streamValues: false})]);
-    const asm = Assembler.connectTo(pipeline.readable, {reviver});
-    await new Promise(r => setTimeout(r, 30));
+    const {readable, ended} = watchEnd(pipeline.readable);
+    const asm = Assembler.connectTo(readable, {reviver});
+    await ended;
     t.deepEqual(asm.current, shouldBe);
     resolve();
   } catch (e) {
@@ -97,8 +100,9 @@ test.asPromise('assembler (web): reviver this binding', async (t, resolve, rejec
 
     const json = '{"a": 1, "b": [2, 3]}';
     const pipeline = chain([readWebString(json), parser({streamValues: false})]);
-    const asm = Assembler.connectTo(pipeline.readable, {reviver});
-    await new Promise(r => setTimeout(r, 30));
+    const {readable, ended} = watchEnd(pipeline.readable);
+    const asm = Assembler.connectTo(readable, {reviver});
+    await ended;
 
     const propA = calls.find(c => c.key === 'a');
     t.ok(propA.self === asm.current);
@@ -126,8 +130,9 @@ test.asPromise('assembler (web): reviver root call for array', async (t, resolve
 
     const json = '[1, 2, 3]';
     const pipeline = chain([readWebString(json), parser({streamValues: false})]);
-    Assembler.connectTo(pipeline.readable, {reviver});
-    await new Promise(r => setTimeout(r, 30));
+    const {readable, ended} = watchEnd(pipeline.readable);
+    Assembler.connectTo(readable, {reviver});
+    await ended;
 
     const rootCall = calls.find(c => c.key === '');
     t.ok(rootCall);
@@ -148,8 +153,9 @@ test.asPromise('assembler (web): reviver root call can transform value', async (
 
     const json = '[1, 2, 3]';
     const pipeline = chain([readWebString(json), parser({streamValues: false})]);
-    const asm = Assembler.connectTo(pipeline.readable, {reviver});
-    await new Promise(r => setTimeout(r, 30));
+    const {readable, ended} = watchEnd(pipeline.readable);
+    const asm = Assembler.connectTo(readable, {reviver});
+    await ended;
     t.deepEqual(asm.current, {wrapped: [1, 2, 3]});
     resolve();
   } catch (e) {
@@ -167,8 +173,9 @@ test.asPromise('assembler (web): reviver this binding for root primitive', async
 
     const json = '42';
     const pipeline = chain([readWebString(json), parser({streamValues: false, jsonStreaming: true})]);
-    const asm = Assembler.connectTo(pipeline.readable, {reviver});
-    await new Promise(r => setTimeout(r, 30));
+    const {readable, ended} = watchEnd(pipeline.readable);
+    const asm = Assembler.connectTo(readable, {reviver});
+    await ended;
     t.equal(asm.current, 42);
     t.ok('' in rootThis);
     t.equal(rootThis[''], 42);
@@ -193,8 +200,9 @@ test.asPromise('assembler (web): numberAsString', async (t, resolve, reject) => 
     ];
 
     const pipeline = chain([readWebString(json), parser({streamValues: false})]);
-    const asm = Assembler.connectTo(pipeline.readable, {numberAsString: true});
-    await new Promise(r => setTimeout(r, 30));
+    const {readable, ended} = watchEnd(pipeline.readable);
+    const asm = Assembler.connectTo(readable, {numberAsString: true});
+    await ended;
     t.deepEqual(asm.current, shouldBe);
     resolve();
   } catch (e) {

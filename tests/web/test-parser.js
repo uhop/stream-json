@@ -8,7 +8,7 @@ import parser from '../../src/web/parser.js';
 import Assembler from '../../src/web/assembler.js';
 import {streamValues} from '../../src/web/streamers/stream-values.js';
 
-import {drain, everySplit, readWebString} from '../web-helpers.js';
+import {drain, everySplit, readWebString, watchEnd} from '../web-helpers.js';
 
 test.asPromise('parser (web): streaming values', async (t, resolve, reject) => {
   try {
@@ -143,8 +143,9 @@ test.asPromise('parser (web): escaped', async (t, resolve, reject) => {
     };
     const input = JSON.stringify(object);
     const pipeline = chain([readWebString(input), parser()]);
-    const asm = Assembler.connectTo(pipeline.readable);
-    await new Promise(r => setTimeout(r, 30));
+    const {readable, ended} = watchEnd(pipeline.readable);
+    const asm = Assembler.connectTo(readable);
+    await ended;
     t.deepEqual(asm.current, object);
     resolve();
   } catch (e) {
@@ -156,8 +157,9 @@ const survivesRoundtrip = object => async (t, resolve, reject) => {
   try {
     const input = JSON.stringify(object);
     const pipeline = chain([readWebString(input), parser()]);
-    const asm = Assembler.connectTo(pipeline.readable);
-    await new Promise(r => setTimeout(r, 30));
+    const {readable, ended} = watchEnd(pipeline.readable);
+    const asm = Assembler.connectTo(readable);
+    await ended;
     t.deepEqual(asm.current, object);
     resolve();
   } catch (e) {
