@@ -87,6 +87,8 @@ const jsoncVerifier = options => {
   let line = 1,
     pos = 1;
   let offset = 0;
+  // the last chunk ended with a CR: an LF at the start of the next one belongs to the same line break
+  let afterCR = false;
 
   // set by consumeTrivia when it stops on an incomplete comment and the caller
   // must wait for more input (break main, keeping the buffer from the returned
@@ -658,6 +660,7 @@ const jsoncVerifier = options => {
         }
       }
     }
+    afterCR = index > 0 && index === buffer.length && buffer.charCodeAt(index - 1) === ASCII_CR;
     buffer = buffer.slice(index);
   };
 
@@ -666,6 +669,11 @@ const jsoncVerifier = options => {
       done = true;
       processBuffer();
       return none;
+    }
+    if (!chunk) return none;
+    if (afterCR && chunk.charCodeAt(0) === ASCII_LF) {
+      ++offset;
+      chunk = chunk.slice(1);
     }
     buffer += chunk;
     processBuffer();

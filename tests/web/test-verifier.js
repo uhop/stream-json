@@ -6,7 +6,7 @@ import {chain} from 'stream-chain/web';
 
 import verifier from '../../src/web/utils/verifier.js';
 
-import {readWebString, drain} from '../web-helpers.js';
+import {drain, everySplit, readWebString} from '../web-helpers.js';
 
 test.asPromise('verifier (web): valid array', async (t, resolve, reject) => {
   try {
@@ -225,5 +225,24 @@ test.asPromise('verifier (web): exponent followed by EOF', async (t, resolve, re
     resolve();
   } catch (e) {
     reject(e);
+  }
+});
+
+test('verifier (web): every split gives the same error location', async t => {
+  for (const [text, line, pos] of [
+    ['[1,2 3]', 1, 6],
+    ['[\n1,\n2\n3\n]', 4, 1],
+    ['[\r\n1,\r\n2\r\n3\r\n]', 4, 1],
+    ['[\r1,\r2\r3\r]', 4, 1],
+    ['\r\n\r\n\n\r\r\n  x', 6, 3],
+    ['[\r\n"é😀",\r\n  x]', 3, 3]
+  ]) {
+    for (const [title, parts] of everySplit(text)) {
+      const error = await drain(chain([readWebString(parts), verifier()])).then(
+        () => null,
+        error => error
+      );
+      t.deepEqual([error?.line, error?.pos], [line, pos], JSON.stringify(text) + ', ' + title);
+    }
   }
 });

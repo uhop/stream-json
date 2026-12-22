@@ -1,10 +1,11 @@
 import {Readable} from 'node:stream';
 
 import test from 'tape-six';
+import chain from 'stream-chain';
 
 import jsoncVerifier from '../../src/jsonc/verifier.js';
 
-import {readString} from '../helpers.js';
+import {drain, everySplit, readString} from '../helpers.js';
 
 // === Valid JSONC inputs ===
 
@@ -359,4 +360,25 @@ test.asPromise('jsonc verifier: error position after block comment', (t, resolve
     t.fail("We shouldn't be here.");
     reject();
   });
+});
+
+test('jsonc verifier: every split gives the same error location', async t => {
+  for (const [text, line, pos] of [
+    ['[1,2 3]', 1, 6],
+    ['[\n1,\n2\n3\n]', 4, 1],
+    ['[\r\n1,\r\n2\r\n3\r\n]', 4, 1],
+    ['[\r1,\r2\r3\r]', 4, 1],
+    ['\r\n\r\n\n\r\r\n  x', 6, 3],
+    ['[\r\n"é😀",\r\n  x]', 3, 3],
+    ['/* a\r\n\r\n */ [1 2]', 3, 8],
+    ['// a\r\n[1 2]', 2, 4]
+  ]) {
+    for (const [title, parts] of everySplit(text)) {
+      const error = await drain(chain([readString(parts), jsoncVerifier()])).then(
+        () => null,
+        error => error
+      );
+      t.deepEqual([error?.line, error?.pos], [line, pos], JSON.stringify(text) + ', ' + title);
+    }
+  }
 });

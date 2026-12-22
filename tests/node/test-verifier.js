@@ -1,10 +1,11 @@
 import {Readable} from 'node:stream';
 
 import test from 'tape-six';
+import chain from 'stream-chain';
 
 import verifier from '../../src/utils/verifier.js';
 
-import {readString} from '../helpers.js';
+import {drain, everySplit, readString} from '../helpers.js';
 
 test.asPromise('verifier: valid array', (t, resolve, reject) => {
   const stream = verifier.asStream(),
@@ -174,4 +175,23 @@ test.asPromise('verifier: exponent followed by EOF', (t, resolve, reject) => {
 
   pipeline.on('error', reject);
   pipeline.on('finish', resolve);
+});
+
+test('verifier: every split gives the same error location', async t => {
+  for (const [text, line, pos] of [
+    ['[1,2 3]', 1, 6],
+    ['[\n1,\n2\n3\n]', 4, 1],
+    ['[\r\n1,\r\n2\r\n3\r\n]', 4, 1],
+    ['[\r1,\r2\r3\r]', 4, 1],
+    ['\r\n\r\n\n\r\r\n  x', 6, 3],
+    ['[\r\n"é😀",\r\n  x]', 3, 3]
+  ]) {
+    for (const [title, parts] of everySplit(text)) {
+      const error = await drain(chain([readString(parts), verifier()])).then(
+        () => null,
+        error => error
+      );
+      t.deepEqual([error?.line, error?.pos], [line, pos], JSON.stringify(text) + ', ' + title);
+    }
+  }
 });
