@@ -19,6 +19,8 @@ import {stringer as jsoncStringer} from '../../src/jsonc/stringer.js';
 import {ignore} from '../../src/filters/ignore.js';
 import {replace} from '../../src/filters/replace.js';
 import {filter} from '../../src/filters/filter.js';
+import {verifier} from '../../src/utils/verifier.js';
+import {verifier as jsoncVerifier} from '../../src/jsonc/verifier.js';
 
 import {chunksOf} from '../helpers.js';
 
@@ -517,27 +519,65 @@ test('stringers: a sequence of values stays a sequence of the same values', asyn
   );
 });
 
-test('parser: a mutated document is accepted or rejected as JSON.parse does', async t => {
-  await t.prop(
-    [grammarTexts(), fc.nat(), fc.constantFrom('delete', 'insert', 'replace'), fc.constantFrom(...'{}[],:"\\01-+.eEtnux /*', '\u0001', 'é'), offsets()],
-    async ([json], at, op, ch, cuts) => {
-      const i = at % (json.length + 1),
-        text =
-          op === 'delete'
-            ? json.slice(0, i) + json.slice(i + 1)
-            : op === 'insert'
-              ? json.slice(0, i) + ch + json.slice(i)
-              : json.slice(0, i) + ch + json.slice(i + 1),
-        expected = nativeOutcome(text);
-      for (const chunks of [[text], chunksOf(text, 1), splitAt(text, cuts)]) {
-        if (!sameOutcome(await outcomeOf(chunks, parser), expected)) return false;
-      }
-      return true;
-    },
-    {numRuns: 300},
-    'the same verdict, and the same value when accepted, at every split'
-  );
-});
+// JSONC by its grammar: comments and commas before a closer go, and JSON.parse judges the rest
+const jsoncToJson = text => {
+  const lexemes = text.match(/"(?:[^"\\]|\\[^])*"|\/\/[^\n\r]*|\/\*[^]*?\*\/|[ \t\n\r]+|[^]/g) || [],
+    isBlank = lexeme => /^(?:[ \t\n\r]|\/[/*])/.test(lexeme),
+    solid = lexemes.filter(lexeme => !isBlank(lexeme));
+  let index = 0;
+  return lexemes
+    .map(lexeme => {
+      if (isBlank(lexeme)) return ' ';
+      const previous = solid[index - 1],
+        next = solid[++index];
+      return lexeme === ',' && /^[\]}]$/.test(next) && !/^[[{,]$/.test(previous) ? '' : lexeme;
+    })
+    .join('');
+};
+
+const edits = () =>
+  fc.array(fc.record({at: fc.nat(), remove: fc.nat(3), insert: fc.constantFrom('', ...'{}[],:"\\01-+.eEtnux /*\n\r', '//', '/*', '*/', '\x01', 'é')}), {
+    minLength: 1,
+    maxLength: 3
+  });
+const edited = (text, changes) => {
+  for (const {at, remove, insert} of changes) {
+    const i = at % (text.length + 1);
+    text = text.slice(0, i) + insert + text.slice(i + remove);
+  }
+  return text;
+};
+
+const verdictOf = async (chunks, factory) => {
+  try {
+    await outputOf(chunks, [factory()]);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+for (const [name, index, reference, parse, verify] of [
+  ['json', 0, nativeOutcome, parser, verifier],
+  ['jsonc', 1, text => nativeOutcome(jsoncToJson(text)), jsoncParser, jsoncVerifier]
+]) {
+  test(`${name}: a mutated document is accepted or rejected as the reference does`, async t => {
+    await t.prop(
+      [grammarTexts(), edits(), offsets()],
+      async (texts, changes, cuts) => {
+        const text = edited(texts[index], changes),
+          expected = reference(text);
+        for (const chunks of [[text], chunksOf(text, 1), splitAt(text, cuts)]) {
+          if (!sameOutcome(await outcomeOf(chunks, parse), expected)) return false;
+          if ((await verdictOf(chunks, verify)) !== expected.ok) return false;
+        }
+        return true;
+      },
+      {numRuns: 300},
+      'the parser and the verifier agree with it, and so does the value, at every split'
+    );
+  });
+}
 
 // a document that can repeat a key, which JSON.parse would collapse: an array is {items}, an object is {entries}
 const documents = () =>
