@@ -2,36 +2,23 @@
 
 import {flushable, none} from 'stream-chain/core';
 
+import {sanitizeString} from './utils/sanitize-string.js';
+
 const noCommaAfter = {startObject: 1, startArray: 1, endKey: 1, keyValue: 1},
   noSpaceAfter = {endObject: 1, endArray: 1, '': 1},
   noSpaceBefore = {startObject: 1, startArray: 1},
-  depthIncrement = {startObject: 1, startArray: 1},
-  depthDecrement = {endObject: 1, endArray: 1},
   values = {startKey: 'keyValue', startString: 'stringValue', startNumber: 'numberValue'},
   stopNames = {startKey: 'endKey', startString: 'endString', startNumber: 'endNumber'},
   symbols = {
     startObject: '{',
-    endObject: '}',
     startArray: '[',
-    endArray: ']',
     startKey: '"',
-    endKey: '":',
     startString: '"',
-    endString: '"',
     startNumber: '',
-    endNumber: '',
     nullValue: 'null',
     trueValue: 'true',
     falseValue: 'false'
   };
-
-const replaceSymbols = {'\b': '\\b', '\f': '\\f', '\n': '\\n', '\r': '\\r', '\t': '\\t', '"': '\\"', '\\': '\\\\'};
-// a lone surrogate is escaped too, as JSON.stringify does: UTF-8 cannot encode one;
-// under the u flag a pair is one code point, so \ud800-\udfff matches only a lone half
-const sanitizeString = value =>
-  value.replace(/[\b\f\n\r\t"\\\u0000-\u001F\u007F-\u009F\ud800-\udfff]/gu, match =>
-    Object.hasOwn(replaceSymbols, match) ? replaceSymbols[match] : '\\u' + ('0000' + match.charCodeAt(0).toString(16)).slice(-4)
-  );
 
 const stringer = options => {
   const vals = {};
@@ -49,82 +36,77 @@ const stringer = options => {
   let skip = null;
   let first = !!makeArray;
 
+  const {keyValue: useKeys, stringValue: useStrings, numberValue: useNumbers} = vals;
+
+  const separator = () => (depth && noCommaAfter[prev] !== 1 ? ',' : '');
+
   const processToken = chunk => {
+    const name = chunk.name;
     if (skip) {
-      if (chunk.name === skip) skip = null;
+      if (name === skip) skip = null;
       return none;
     }
-
     let result = '';
-
-    if (vals[chunk.name]) {
-      if (depth && noCommaAfter[prev] !== 1) result += ',';
-      switch (chunk.name) {
-        case 'keyValue':
-          result += '"' + sanitizeString(chunk.value) + '":';
-          break;
-        case 'stringValue':
-          result += '"' + sanitizeString(chunk.value) + '"';
-          break;
-        case 'numberValue':
-          result += chunk.value;
-          break;
-      }
-    } else {
-      switch (chunk.name) {
-        case 'endObject':
-        case 'endArray':
-        case 'endKey':
-        case 'endString':
-        case 'endNumber':
-          result += symbols[chunk.name];
-          break;
-        case 'stringChunk':
-          result += sanitizeString(chunk.value);
-          break;
-        case 'numberChunk':
-          result += chunk.value;
-          break;
-        case 'keyValue':
-        case 'stringValue':
-        case 'numberValue':
-          break;
-        case 'startKey':
-        case 'startString':
-        case 'startNumber':
-          if (vals[values[chunk.name]]) {
-            skip = stopNames[chunk.name];
-            return none;
-          }
-        // intentional fall down
-        default: {
-          const symbol = symbols[chunk.name];
-          // a token of an extension, such as JSONC's: not JSON
-          if (symbol === undefined) return none;
-          if (depth) {
-            if (noCommaAfter[prev] !== 1) result += ',';
-          } else {
-            if (noSpaceAfter[prev] !== 1 && noSpaceBefore[chunk.name] !== 1) result += ' ';
-          }
-          result += symbol;
-          break;
-        }
-      }
-      if (depthIncrement[chunk.name]) {
-        ++depth;
-      } else if (depthDecrement[chunk.name]) {
+    switch (name) {
+      case 'stringChunk':
+        result = sanitizeString(chunk.value);
+        break;
+      case 'numberChunk':
+        result += chunk.value;
+        break;
+      case 'endKey':
+        result = '":';
+        break;
+      case 'endString':
+        result = '"';
+        break;
+      case 'endNumber':
+        break;
+      case 'endObject':
         --depth;
+        result = '}';
+        break;
+      case 'endArray':
+        --depth;
+        result = ']';
+        break;
+      case 'keyValue':
+        if (useKeys) result = separator() + '"' + sanitizeString(chunk.value) + '":';
+        break;
+      case 'stringValue':
+        if (useStrings) result = separator() + '"' + sanitizeString(chunk.value) + '"';
+        break;
+      case 'numberValue':
+        if (useNumbers) result = separator() + chunk.value;
+        break;
+      case 'startKey':
+      case 'startString':
+      case 'startNumber':
+        if (vals[values[name]]) {
+          skip = stopNames[name];
+          return none;
+        }
+      // intentional fall down
+      default: {
+        const symbol = symbols[name];
+        // a token of an extension, such as JSONC's: not JSON
+        if (symbol === undefined) return none;
+        if (depth) {
+          if (noCommaAfter[prev] !== 1) result = ',';
+        } else if (noSpaceAfter[prev] !== 1 && noSpaceBefore[name] !== 1) result = ' ';
+        result += symbol;
+        if (name === 'startObject' || name === 'startArray') ++depth;
+        break;
       }
     }
-    prev = chunk.name;
+    prev = name;
     return result || none;
   };
 
   return flushable(chunk => {
     if (chunk === none) {
       if (!makeArray) return none;
-      if (first) return '[]';
-      return processToken({name: 'endArray'});
+      return first ? '[]' : processToken({name: 'endArray'});
     }
     if (first) {
       first = false;

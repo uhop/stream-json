@@ -24,6 +24,7 @@ src/                       # Source code
 │   ├── utils/max-depth.{js,d.ts}     # internal: the default maxDepth for parsers, verifiers, filters, FlexAssembler
 │   ├── utils/value-tokens.{js,d.ts}  # internal: the tokens that open a value, for filters and streamers
 │   ├── utils/max-packed-length.{js,d.ts}  # internal: the default maxPackedLength for the parsers and maxItemLength for arraySplitter
+│   ├── utils/sanitize-string.{js,d.ts}  # internal: JSON string escaping for both stringers
 │   ├── jsonl/{parser,stringer}.{js,d.ts}
 │   └── jsonc/{parser,stringer,verifier}.{js,d.ts}
 │
@@ -226,7 +227,7 @@ src/assembler.js ── stream-chain (none)
 
 src/disassembler.js ── stream-chain (asStream)
 
-src/stringer.js ── stream-chain (flushable, none, asStream)
+src/stringer.js ── stream-chain (flushable, none, asStream), core/utils/sanitize-string.js
 
 src/emitter.js ── node:stream (Writable), src/web/emitter.js
 src/web/emitter.js ── (global EventTarget, CustomEvent, WritableStream)
@@ -236,6 +237,7 @@ src/core/utils/path-matcher.js ── (standalone, no imports)
 src/core/utils/max-depth.js ── (standalone, no imports)
 src/core/utils/value-tokens.js ── (standalone, no imports)
 src/core/utils/max-packed-length.js ── (standalone, no imports)
+src/core/utils/sanitize-string.js ── (standalone, no imports)
 src/filters/pick.js ── filter-base.js, with-parser.js
 src/filters/replace.js ── stream-chain (none, isMany, getManyValues, combineManyMut, many), filter-base.js, with-parser.js
 src/filters/ignore.js ── stream-chain (none), filter-base.js, with-parser.js
@@ -258,7 +260,7 @@ src/jsonl/parser.js ── stream-chain (gen, none, asStream, fixUtf8Stream, lin
 src/jsonl/stringer.js ── stream-chain/jsonl/stringerStream, stream-chain/jsonl/stringerWebStream
 
 src/jsonc/parser.js ── stream-chain (gen, flushable, many, none, asStream, fixUtf8Stream), core/utils/max-depth.js, core/utils/max-packed-length.js
-src/jsonc/stringer.js ── stream-chain (flushable, none, asStream)
+src/jsonc/stringer.js ── stream-chain (flushable, none, asStream), core/utils/sanitize-string.js
 src/jsonc/verifier.js ── stream-chain (gen, flushable, none, asStream, fixUtf8Stream), core/utils/max-depth.js
 ```
 
