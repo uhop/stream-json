@@ -675,6 +675,30 @@ chain([parser(), streamArray(), batch({batchSize: 100}), arr => {
 }]);
 ```
 
+### arraySplitter
+
+Streams the elements of a top-level JSON array as `{key, value}` items, straight from text. It finds where each element ends and calls `JSON.parse()` on that text, so no tokens are made. The items are the same as those of `parser()` + `streamArray()`, and they arrive faster (~2.5–3× in `bench/array-splitter.js`). `arraySplitter(options)` is a flushable for `chain()`. Has `asStream` (Node Duplex) and `asWebStream` (Web pair). Browser-safe Web-only entry: `stream-json/web/utils/array-splitter.js`. Generic in the element type: `arraySplitter<T>()`.
+
+Use `parser()` + `streamArray()` instead when you need filters, an array nested in a document, `objectFilter`, `reviver`, `numberAsString`, or JSONC.
+
+Static methods:
+- `arraySplitter(options)` / `arraySplitter.arraySplitter(options)` — `gen(fixUtf8Stream(options), jsonArraySplitter(options))` for `chain()`.
+- `jsonArraySplitter(options)` — the raw inner splitter flushable, without the `fixUtf8Stream()` front (strings only).
+- `arraySplitter.asStream(options)` — Node Duplex stream.
+- `arraySplitter.asWebStream(options)` — Web `{readable, writable}` pair.
+
+Options:
+- `maxItemLength` (number, default: `2 ** 28`) — maximum length, in UTF-16 code units, of an element's text held between input chunks; past it, a `RangeError`. Pass `Infinity` to disable.
+- `ignoreBOM` (boolean, default: false) — keep a leading byte-order mark, which is then an error; by default it is dropped.
+
+Malformed input, or a document that is not an array, throws a `SyntaxError` that names the element's index, with the `JSON.parse()` error on `cause`.
+
+```js
+import {arraySplitter} from 'stream-json/utils/array-splitter.js';
+
+chain([fs.createReadStream('export.json'), arraySplitter(), ({value}) => save(value)]);
+```
+
 ### Verifier
 
 Validates JSON text. Does not produce output — succeeds silently or throws/emits an error with exact position. `verifier(options)` is a flushable for `chain()`. Has `asStream` (Node Duplex) and `asWebStream` (Web pair). Browser-safe Web-only entry: `stream-json/web/utils/verifier.js`.

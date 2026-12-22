@@ -5,6 +5,8 @@ import parser from '../../src/parser.js';
 import emit from '../../src/utils/emit.js';
 import batch from '../../src/utils/batch.js';
 import verifier from '../../src/utils/verifier.js';
+import arraySplitter, {jsonArraySplitter} from '../../src/utils/array-splitter.js';
+import type {ArraySource, ArraySplitterItem, ArraySplitterOptions} from '../../src/utils/array-splitter.js';
 import streamArray from '../../src/streamers/stream-array.js';
 
 test('types: emit', t => {
@@ -40,6 +42,25 @@ test('types: batch', t => {
 
   const opts: batch.BatchOptions = {batchSize: 50};
   t.ok(opts);
+});
+
+test('types: arraySplitter', t => {
+  interface Row {
+    id: number;
+  }
+  const typed: ArraySource<Row> = arraySplitter<Row>({maxItemLength: 100});
+  t.equal(typeof typed, 'function');
+
+  const raw: ArraySource = jsonArraySplitter();
+  t.equal(typeof raw, 'function');
+
+  const item: ArraySplitterItem<Row> = {key: 0, value: {id: 1}};
+  const id: number = item.value.id;
+  t.equal(id, 1);
+
+  const opts: ArraySplitterOptions = {maxItemLength: Infinity, ignoreBOM: false, highWaterMark: 4};
+  const stream: Duplex = arraySplitter.asStream(opts);
+  t.ok(stream);
 });
 
 test('types: verifier', t => {

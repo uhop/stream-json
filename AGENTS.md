@@ -64,6 +64,7 @@ stream-json/
 │   │   ├── with-parser.js    # Create parser + component pipelines
 │   │   ├── batch.js          # Batch items into arrays (wraps stream-chain batch)
 │   │   ├── verifier.js       # Validate JSON text (gen pipeline + asStream)
+│   │   ├── array-splitter.js # Text of a top-level array → {key, value} items, no tokens
 │   │   └── flex-assembler.js # Assembler with custom containers (Map, Set, etc.)
 │   ├── jsonl/            # JSONL (line-separated JSON) support
 │   │   ├── parser.js         # JSONL parser → {key, value} objects
@@ -107,7 +108,7 @@ stream-json/
 - **Keep `.js` and `.d.ts` files in sync** for all modules under `src/`.
 - **Token-based architecture.** The parser produces a stream of `{name, value}` tokens. All filters, streamers, and utilities operate on this token protocol.
 - **Backpressure must be handled correctly.** All stream components rely on Node.js stream infrastructure via `stream-chain`.
-- **Intended input is data the user owns or trusts** (dumps, exports, logs). The library is not designed for hostile input, and the docs say so. Don't harden code against adversarial JSON or JSONC beyond `JSON.parse` parity (`__proto__` becomes an own property) and two memory caps: `maxDepth` on parsers, verifiers, filters, and `FlexAssembler` rules (default `1024`, one constant in `src/core/utils/max-depth.js`), and `maxPackedLength` on the parsers (default `2 ** 28`, in `src/core/utils/max-packed-length.js`). New state that grows with the input gets a cap with an `Infinity` opt-out.
+- **Intended input is data the user owns or trusts** (dumps, exports, logs). The library is not designed for hostile input, and the docs say so. Don't harden code against adversarial JSON or JSONC beyond `JSON.parse` parity (`__proto__` becomes an own property) and the memory caps: `maxDepth` on parsers, verifiers, filters, and `FlexAssembler` rules (default `1024`, one constant in `src/core/utils/max-depth.js`), and `maxPackedLength` on the parsers and `maxItemLength` on `arraySplitter` (default `2 ** 28`, in `src/core/utils/max-packed-length.js`). New state that grows with the input gets a cap with an `Infinity` opt-out.
 
 ## Architecture
 
@@ -129,7 +130,8 @@ stream-json/
   - `makeStackDiffer` generates structural tokens to reconstruct the surrounding JSON envelope.
 - **Streamers** (`src/streamers/`) assemble complete JS objects from the token stream: `streamValues`, `streamArray`, `streamObject`. All built on `streamBase`.
   - `streamBase` uses `Assembler` internally and supports `objectFilter` for early rejection.
-- **Utilities**: `emit()`, `withParser()`, `batch`, `verifier`, `FlexAssembler`.
+- **Utilities**: `emit()`, `withParser()`, `batch`, `verifier`, `arraySplitter`, `FlexAssembler`.
+  - `arraySplitter` (`src/utils/array-splitter.js`) consumes text and replaces `parser()` + `streamArray()` when a document is one array and no token stage is needed. Its contract is `JSON.parse`: it accepts the arrays `JSON.parse` accepts, with the same values. Scan each chunk once; never rescan the held element.
   - `FlexAssembler` (`src/utils/flex-assembler.js`) is a standalone clone of `Assembler` that supports custom containers via path-matching rules. Same API surface as Assembler.
   - `withParser(fn, options)` creates a `gen(parser(options), fn(options))` pipeline.
   - Most components export `.withParser(options)` and `.withParserAsStream(options)` static methods.

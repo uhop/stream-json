@@ -19,11 +19,11 @@ src/                       # Source code
 │   ├── stringer.{js,d.ts}
 │   ├── filters/{filter-base,filter,pick,ignore,replace}.{js,d.ts}
 │   ├── streamers/{stream-base,stream-array,stream-object,stream-values}.{js,d.ts}
-│   ├── utils/{batch,verifier,with-parser,flex-assembler}.{js,d.ts}
+│   ├── utils/{array-splitter,batch,verifier,with-parser,flex-assembler}.{js,d.ts}
 │   ├── utils/path-matcher.{js,d.ts}  # internal: incremental path matching for filters and FlexAssembler
 │   ├── utils/max-depth.{js,d.ts}     # internal: the default maxDepth for parsers, verifiers, filters, FlexAssembler
 │   ├── utils/value-tokens.{js,d.ts}  # internal: the tokens that open a value, for filters and streamers
-│   ├── utils/max-packed-length.{js,d.ts}  # internal: the default maxPackedLength for the parsers
+│   ├── utils/max-packed-length.{js,d.ts}  # internal: the default maxPackedLength for the parsers and maxItemLength for arraySplitter
 │   ├── jsonl/{parser,stringer}.{js,d.ts}
 │   └── jsonc/{parser,stringer,verifier}.{js,d.ts}
 │
@@ -37,6 +37,7 @@ src/                       # Source code
 ├── streamers/{…}.{js,d.ts}# Node wrappers
 ├── utils/                 # Node wrappers
 │   ├── emit.{js,d.ts}            # Decorates a Node Readable with token-named events (Web variant at src/web/utils/emit.js)
+│   ├── array-splitter.{js,d.ts}
 │   ├── batch.{js,d.ts}
 │   ├── verifier.{js,d.ts}
 │   ├── with-parser.{js,d.ts}
@@ -58,7 +59,7 @@ src/                       # Source code
 └── web/                   # Web entry: attaches only .asWebStream — no Node imports walked
     ├── index.{js,d.ts}    # Web main entry: parserWebStream
     ├── parser.{js,d.ts}   # Web wrapper for parser
-    ├── disassembler/stringer/filters/*/streamers/*/utils/{batch,verifier,with-parser}/jsonl/parser/jsonc/*
+    ├── disassembler/stringer/filters/*/streamers/*/utils/{array-splitter,batch,verifier,with-parser}/jsonl/parser/jsonc/*
     └── emitter.{js,d.ts}, utils/emit.{js,d.ts} — EventTarget-based equivalents; full mirror of the Node tree
 
 tests/                     # Test files (test-*.js, using tape-six)
@@ -190,6 +191,7 @@ The item shape is the exported `KeyedValue<K, T>` type (`core/streamers/stream-b
 - **`withParser(fn, options)`** — creates `gen(parser(options), fn(options))`. Most components export `.withParser()` and `.withParserAsStream()` static methods.
 - **`batch`** — Groups items into fixed-size arrays (default 1000). Wraps `stream-chain/utils/batch`. Use `batch()` in `chain()` or `batch.asStream()` for `.pipe()`.
 - **`verifier`** — Validates JSON text and reports exact error position (offset, line, pos), using the same `charCodeAt` classification and whole-lexeme fast paths as the parser. Composed as `gen(fixUtf8Stream(), jsonVerifier())`; the raw inner validator is the named export `jsonVerifier`. Use `verifier()` in `chain()` or `verifier.asStream()` for `.pipe()`.
+- **`arraySplitter`** — Streams the elements of a top-level array from text as `{key, value}` items, with no tokens: it finds each element's end and calls `JSON.parse()` on its text. `JSON.parse()` validates the elements; the scan checks only the text around them. Each chunk is scanned once, and an unfinished element is held up to `maxItemLength`. Composed as `gen(fixUtf8Stream(), jsonArraySplitter())`; the raw inner splitter is the named export `jsonArraySplitter`.
 
 ### JSONL support (deprecated — re-exports of stream-chain's JSONL)
 
@@ -248,6 +250,7 @@ src/utils/emit.js ── (standalone, no imports; Web variant: src/web/utils/emi
 src/web/utils/emit.js ── (global EventTarget, CustomEvent, WritableStream)
 src/utils/with-parser.js ── stream-chain (asStream, gen), parser.js
 src/utils/batch.js ── stream-chain (asStream), stream-chain/utils/batch
+src/utils/array-splitter.js ── stream-chain (gen, flushable, many, none, asStream, fixUtf8Stream), core/utils/max-packed-length.js
 src/utils/verifier.js ── stream-chain (gen, flushable, none, asStream, fixUtf8Stream), core/utils/max-depth.js
 src/utils/flex-assembler.js ── stream-chain (none), core/utils/path-matcher.js, core/utils/max-depth.js
 
@@ -290,6 +293,7 @@ import emit from 'stream-json/utils/emit.js';
 import withParser from 'stream-json/utils/with-parser.js';
 import batch from 'stream-json/utils/batch.js';
 import verifier from 'stream-json/utils/verifier.js';
+import arraySplitter from 'stream-json/utils/array-splitter.js';
 import FlexAssembler from 'stream-json/utils/flex-assembler.js';
 
 // JSONL
@@ -327,6 +331,7 @@ npm run bench -- bench/<name>.js
 | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `bench/parser-jsonc.js`          | Parser vs JSONC Parser on the same ~100 KB JSON array. Measures overhead of comment/trailing-comma support on plain JSON.                                                                                 |
 | `bench/parser-jsonl.js`          | `parser({jsonStreaming: true}) + streamValues()` vs `jsonl/Parser`. Shows native `JSON.parse` advantage for strict JSONL.                                                                                 |
+| `bench/array-splitter.js`        | `parser() + streamArray()` vs `arraySplitter()` on the same ~100 KB array in 16 KB chunks. Shows the price of tokens when only whole elements are needed.                                                 |
 | `bench/assembler-flex.js`        | Assembler vs FlexAssembler (no rules) vs FlexAssembler (Map rules). Feeds pre-generated tokens via `consume()` — no stream overhead.                                                                      |
 | `bench/filter-paths.js`          | `pick` with a function, string, and RegExp filter on a flat run of values at depth `DEPTH` (env, default 1000). Path-matching cost per filter kind.                                                       |
 | `bench/assembler-flex-paths.js`  | FlexAssembler with a function, string, and RegExp array rule on a flat run of container starts at depth `DEPTH` (env, default 1000).                                                                      |
