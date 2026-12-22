@@ -148,3 +148,11 @@ test.asPromise('stringer: control characters with useValues', (t, resolve, rejec
     resolve();
   });
 });
+
+test('stringer: a space keeps top-level values apart, packed or streamed', async t => {
+  for (const options of [{}, {useValues: true}, {useNumberValues: true}, {useStringValues: true}]) {
+    let buffer = '';
+    for await (const data of chain([readString('1 2 "a" "b" 3 [4] 5 {"a":1} 6 true 7'), parser({jsonStreaming: true}), stringer(options)])) buffer += data;
+    t.equal(buffer, '1 2 "a" "b" 3[4]5{"a":1}6 true 7', JSON.stringify(options));
+  }
+});

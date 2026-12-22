@@ -41,7 +41,7 @@ const stringer = options => {
 
   const {keyValue: useKeys, stringValue: useStrings, numberValue: useNumbers, commentValue: useComments} = vals;
 
-  const separator = () => (depth && noCommaAfter[prev] !== 1 ? ',' : '');
+  const separator = () => (depth ? (noCommaAfter[prev] !== 1 ? ',' : '') : noSpaceAfter[prev] !== 1 ? ' ' : '');
 
   const processToken = chunk => {
     const name = chunk.name;
@@ -52,6 +52,8 @@ const stringer = options => {
     let result = '';
     switch (name) {
       case 'whitespace':
+        // it separates top-level values already
+        if (!depth) prev = '';
         return chunk.value;
       case 'commentChunk':
         return useComments ? none : chunk.value;

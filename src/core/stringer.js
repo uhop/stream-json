@@ -38,7 +38,7 @@ const stringer = options => {
 
   const {keyValue: useKeys, stringValue: useStrings, numberValue: useNumbers} = vals;
 
-  const separator = () => (depth && noCommaAfter[prev] !== 1 ? ',' : '');
+  const separator = () => (depth ? (noCommaAfter[prev] !== 1 ? ',' : '') : noSpaceAfter[prev] !== 1 ? ' ' : '');
 
   const processToken = chunk => {
     const name = chunk.name;

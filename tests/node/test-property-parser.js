@@ -495,6 +495,31 @@ test('jsonc parser → stringer: JSONC comes out as the plain JSON', async t => 
   );
 });
 
+test('stringers: a sequence of values stays a sequence of the same values', async t => {
+  const flag = fc.boolean(),
+    options = fc.record({useKeyValues: flag, useStringValues: flag, useNumberValues: flag});
+  await t.prop(
+    [fc.array(fc.oneof(fc.integer(), json()), {maxLength: 6}), options, flag, offsets()],
+    async (values, useOptions, streamWhitespace, cuts) => {
+      // the stringers escape U+007F-U+009F, and JSON.stringify does not
+      const text = values
+          .map(value => JSON.stringify(value))
+          .join(' ')
+          .replace(/[\x7f-\x9f]/g, ch => '\\u00' + ch.charCodeAt(0).toString(16)),
+        chunks = splitAt(text, cuts),
+        jsonText = (await outputOf(chunks, [parser({jsonStreaming: true}), stringer(useOptions)])).join(''),
+        jsoncText = (await outputOf(chunks, [jsoncParser({jsonStreaming: true, streamWhitespace}), jsoncStringer(useOptions)])).join(''),
+        expected = await tokensOf([text], parser, {jsonStreaming: true, streamValues: false});
+      for (const output of [jsonText, jsoncText]) {
+        if (!same(await tokensOf([output], parser, {jsonStreaming: true, streamValues: false}), expected)) return false;
+      }
+      return !streamWhitespace || jsoncText === text;
+    },
+    {numRuns: 200},
+    'no two values merge, and JSONC keeps the whitespace as it came'
+  );
+});
+
 test('parser: a mutated document is accepted or rejected as JSON.parse does', async t => {
   await t.prop(
     [grammarTexts(), fc.nat(), fc.constantFrom('delete', 'insert', 'replace'), fc.constantFrom(...'{}[],:"\\01-+.eEtnux /*', '\u0001', 'é'), offsets()],
