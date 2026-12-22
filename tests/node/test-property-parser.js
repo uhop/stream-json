@@ -7,11 +7,12 @@ import test from 'tape-six';
 import fc from 'fast-check';
 import 'tape-six-fast-check';
 import chain from 'stream-chain';
-import {none} from 'stream-chain/core';
+import {getManyValues, isMany, none} from 'stream-chain/core';
 import {Readable} from 'node:stream';
 
 import {parser} from '../../src/index.js';
-import {parser as jsoncParser} from '../../src/jsonc/parser.js';
+import {jsonParser} from '../../src/parser.js';
+import {parser as jsoncParser, jsoncParser as rawJsoncParser} from '../../src/jsonc/parser.js';
 import Assembler from '../../src/assembler.js';
 import {disassembler} from '../../src/disassembler.js';
 import {stringer} from '../../src/stringer.js';
@@ -19,8 +20,8 @@ import {stringer as jsoncStringer} from '../../src/jsonc/stringer.js';
 import {ignore} from '../../src/filters/ignore.js';
 import {replace} from '../../src/filters/replace.js';
 import {filter} from '../../src/filters/filter.js';
-import {verifier} from '../../src/utils/verifier.js';
-import {verifier as jsoncVerifier} from '../../src/jsonc/verifier.js';
+import {verifier, jsonVerifier} from '../../src/utils/verifier.js';
+import {verifier as jsoncVerifier, jsoncVerifier as rawJsoncVerifier} from '../../src/jsonc/verifier.js';
 
 import {chunksOf} from '../helpers.js';
 
@@ -576,6 +577,47 @@ for (const [name, index, reference, parse, verify] of [
       {numRuns: 300},
       'the parser and the verifier agree with it, and so does the value, at every split'
     );
+  });
+}
+
+const everySequence = function* (lexemes, maxLength, prefix = []) {
+  if (prefix.length) yield prefix;
+  if (prefix.length === maxLength) return;
+  for (const lexeme of lexemes) yield* everySequence(lexemes, maxLength, [...prefix, lexeme]);
+};
+
+// synchronous, without streams: there are too many texts for a pipeline each
+const rawOutcome = (chunks, factory) => {
+  const stage = factory(),
+    tokens = [];
+  try {
+    for (const chunk of [...chunks, none]) {
+      const output = stage(chunk);
+      if (isMany(output)) tokens.push(...getManyValues(output));
+      else if (output !== none) tokens.push(output);
+    }
+  } catch {
+    return {ok: false};
+  }
+  return {ok: true, value: JSON.stringify(assembled(tokens))};
+};
+
+const jsonLexemes = ['{', '}', '[', ']', ',', ':', '"a"', '1'];
+for (const [name, lexemes, reference, parse, verify] of [
+  ['json', jsonLexemes, nativeOutcome, jsonParser, jsonVerifier],
+  ['jsonc', [...jsonLexemes, '/**/'], text => nativeOutcome(jsoncToJson(text)), rawJsoncParser, rawJsoncVerifier]
+]) {
+  test(`${name}: every short sequence of lexemes is accepted or rejected as the reference does`, t => {
+    const wrong = [];
+    for (const sequence of everySequence(lexemes, 5)) {
+      const text = sequence.join(''),
+        expected = reference(text);
+      for (const chunks of [[text], sequence]) {
+        if (!sameOutcome(rawOutcome(chunks, parse), expected)) wrong.push(['parser', ...chunks]);
+        if (rawOutcome(chunks, verify).ok !== expected.ok) wrong.push(['verifier', ...chunks]);
+      }
+    }
+    t.deepEqual(wrong.slice(0, 10), [], 'the parser and the verifier agree with it, whole and lexeme by lexeme');
   });
 }
 
