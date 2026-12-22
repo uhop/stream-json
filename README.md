@@ -98,6 +98,7 @@ BSD-3-Clause
 
 ## Release History
 
+- 3.9.1 _Faster filters, `ignore` and `replace` with `once` keep every closing bracket (thx [Aditay Kumar](https://github.com/adityasunny06help-coder)), filters keep the keys of repeated properties (thx Chris Purcell), and JSONC input works with the plain stringer and the streamers. Thx [Dickson Wu](https://github.com/DicksonWu654) for the JSONTestSuite tests._
 - 3.9.0 _New `maxDepth` on parsers and verifiers and `maxPackedLength` on parsers, which cap the memory deep nesting and huge values can take, and lower memory use for RegExp filters (thx [whguswo](https://github.com/whguswo))._
 - 3.8.0 _New `close()` on `stringerToFile`, a leading BOM accepted again (thx [nemphys](https://github.com/nemphys)), a faster `pick` with `once`, Unicode-safe output for any byte sink, replacers that follow `JSON.stringify` (thx [mayankdhingra02](https://github.com/mayankdhingra02)), and a `filter` fix (thx [mkantautas](https://github.com/mkantautas))._
 - 3.7.0 _New `maxDepth` option on `FlexAssembler` rules (thx [zx](https://github.com/manus-pi)), significant performance improvements for string and RegExp filters._
