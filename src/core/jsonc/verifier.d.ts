@@ -39,7 +39,7 @@ declare namespace verifier {
     line: number;
     /** 1-based position within the line. */
     pos: number;
-    /** 0-based byte offset from the start of the stream. */
+    /** 0-based offset in the decoded text, in UTF-16 code units. */
     offset: number;
   }
 

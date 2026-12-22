@@ -1,5 +1,7 @@
 # Deprecation Guide
 
+> **History.** Don't follow this guide. It was written for 2.0.0, and later releases decided otherwise: `Utf8Stream` was removed in 3.0, `batch` was never deprecated, and the JSONL modules are deprecated. The `@deprecated` tags in `src/` name what is deprecated now.
+
 > How to deprecate stream-json modules that are superseded by stream-chain 3.4.x.
 
 ## Deprecation strategy

@@ -1,5 +1,7 @@
 # Rework Plan: Leveraging stream-chain 3.4.x
 
+> **History.** Every phase shipped in 2.0.0. Don't take its guiding principles or its dependency graph as current: 3.0 dropped CommonJS and `Utf8Stream`, and the JSONL modules became proxies to stream-chain. For the current structure, see [ARCHITECTURE.md](../ARCHITECTURE.md).
+
 > Phased plan for reworking `stream-json` 2.0.0 to maximize reuse of `stream-chain` 3.4.1.
 >
 > See also: [functional-style.md](functional-style.md) for the rationale behind switching from OOP to functional style.

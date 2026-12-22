@@ -4,8 +4,8 @@ import type {VerifierOptions as CoreVerifierOptions, VerifierError} from '../cor
  * Validates a JSON file on disk.
  *
  * Resolves on valid input. On invalid input, rejects with the verifier's
- * `{message, line, pos, offset}` error — line/pos/offset point at the byte
- * where parsing failed.
+ * `{message, line, pos, offset}` error — line/pos/offset point at where
+ * parsing failed.
  *
  * Standalone — not a chain stage. Node-only — reads through `node:fs/promises`.
  *

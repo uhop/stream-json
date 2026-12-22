@@ -206,7 +206,7 @@ parserStream.on('data', token => console.log(token.name));
 `Assembler` — a plain class (no `EventEmitter` inheritance) that interprets the token stream and reconstructs JavaScript objects. It reads only packed tokens (`keyValue`, `stringValue`, `numberValue`); streamed chunks are ignored, so the parser must pack keys, strings, and numbers (its default). It materializes like `JSON.parse`: a `__proto__` key becomes an own property; the object's prototype is never touched. 3.0 dropped the `'done'` event in favor of an `onDone` callback option.
 
 Constructor options:
-- `reviver` (function) — like `JSON.parse` reviver. Called as `reviver(key, value)`.
+- `reviver` (function) — like `JSON.parse` reviver. Called as `reviver(key, value)` with `this` set to the containing object, which holds only the properties assembled so far. There is no `context` argument.
 - `numberAsString` (boolean) — if true, `numberValue` tokens are treated as strings instead of parsed with `parseFloat`.
 - `onDone` (function) — called as `onDone(asm)` each time a top-level value is fully assembled. Replaces the 2.x `'done'` event.
 
@@ -703,7 +703,7 @@ chain([fs.createReadStream('export.json'), arraySplitter(), ({value}) => save(va
 
 Validates JSON text. Does not produce output — succeeds silently or throws/emits an error with exact position. `verifier(options)` is a flushable for `chain()`. Has `asStream` (Node Duplex) and `asWebStream` (Web pair). Browser-safe Web-only entry: `stream-json/web/utils/verifier.js`.
 
-Uses the same `charCodeAt` structural classification and whole-lexeme fast paths as the parser, with byte-exact `offset`/`line`/`pos` tracking.
+Uses the same `charCodeAt` structural classification and whole-lexeme fast paths as the parser, with exact `offset`/`line`/`pos` tracking.
 
 Static methods:
 - `verifier(options)` / `verifier.verifier(options)` — the gen pipeline (`gen(fixUtf8Stream(options), jsonVerifier(options))`) for `chain()`.

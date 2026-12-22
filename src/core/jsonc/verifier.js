@@ -9,7 +9,7 @@
 // back to the incremental regex state machine below, preserving exact
 // resumability and error positions. JSONC adds `//` / `/*` comments and
 // trailing commas; this validates structure only (no tokens), keeping
-// line/pos/offset (updatePos) byte-exact for error reporting.
+// line/pos/offset (updatePos) exact for error reporting.
 
 import {flushable, gen, none} from 'stream-chain/core';
 

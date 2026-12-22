@@ -1,5 +1,7 @@
 # Functional Style Migration
 
+> **History.** The migration shipped in 2.0.0, and the reasons for it still stand. The rest describes the code of that time. Since 3.0, `asWebStream()` ships for every portable component, `Assembler` is a plain class, `Utf8Stream` is gone, and the JSONL modules are proxies to stream-chain. For the current structure, see [ARCHITECTURE.md](../ARCHITECTURE.md).
+
 > Rationale and plan for migrating stream-json from OOP (class-based Node streams) to functional style (stream-chain patterns), preparing for a future Web Streams transition.
 
 ## Why functional?

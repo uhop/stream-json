@@ -1,5 +1,7 @@
 # stream-chain 3.4.x Overlap Analysis
 
+> **History.** This analysis came before the 2.0.0 rework, and it compares versions that are no longer in use. `batch` was kept instead of deprecated, and `Utf8Stream` was removed instead of re-exporting `fixUtf8Stream`. The advice against re-exporting stream-chain's general utilities still stands.
+
 > Mapping `stream-json` 2.0.0 modules to `stream-chain` 3.4.1 equivalents.
 
 ## Current stream-chain usage in stream-json

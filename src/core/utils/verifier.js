@@ -8,7 +8,7 @@
 // any lexeme that abuts the buffer tail fall back to the incremental regex
 // state machine below, preserving exact resumability and error positions. This
 // validates structure only — no tokens are emitted; line/pos/offset tracking
-// (updatePos) is kept byte-exact for error reporting.
+// (updatePos) is kept exact for error reporting.
 
 import {flushable, gen, none} from 'stream-chain/core';
 

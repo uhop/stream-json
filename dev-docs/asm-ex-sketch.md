@@ -59,7 +59,7 @@ The first matching rule wins. If nothing matches, standard `{}`/`[]` behavior is
 
 ### `pathSeparator`
 
-For string and RegExp filters, the path array is joined using `pathSeparator` (default: `'.'`),
+String and RegExp filters match the path as if it were joined with `pathSeparator` (default: `'.'`),
 consistent with filter-base. The `pathSeparator` option is set once on the FlexAssembler instance.
 
 ## Options
@@ -70,7 +70,9 @@ const asm = new FlexAssembler({
   arrayRules: [...],     // array of array rules
   pathSeparator: '.',    // default: '.'
   reviver: fn,           // optional, composes with custom containers
-  numberAsString: false  // optional, same as Assembler
+  numberAsString: false, // optional, same as Assembler
+  onDone: asm => {},     // optional, called for each assembled top-level value
+  maxDepth: 1024         // default: 1024; a deeper container throws a RangeError
 });
 ```
 
@@ -81,11 +83,12 @@ Same as `Assembler`:
 - `new FlexAssembler(options)` — constructor
 - `FlexAssembler.connectTo(stream, options)` — static factory
 - `flexAssembler(options)` — plain factory
-- `asm.connectTo(stream)` — attach to token stream, emit `'done'`
+- `asm.connectTo(stream)` — attach to a Node `Readable` or a Web `ReadableStream` of tokens
 - `asm.tapChain` — function for use in `chain()`
 - `asm.current`, `asm.key`, `asm.done`, `asm.depth`, `asm.path`
 - `asm.consume(chunk)`, `asm.dropToLevel(level)`
-- Extends `EventEmitter`, emits `'done'`
+- `asm.onDone(fn)` &mdash; set or clear the callback that receives each assembled value. The class is plain:
+  it doesn't extend `EventEmitter`.
 
 ## Implementation
 
@@ -95,7 +98,7 @@ The current Assembler interleaves objects and keys in one array: `[obj0, key0, o
 
 FlexAssembler splits this into:
 
-- **`objectStack`** — stack of `{container, rule}` (or just `container` when no rule matched).
+- **`objectStack`** — stack of `{container, rule, isArray, arrayIndex}`; `rule` is `null` when no rule matched.
 - **`keyStack`** — stack of keys. This doubles as the **path array** passed to filter functions.
 
 The `keyStack` is always current — no need to recompute the path on each `startObject`/`startArray`.
@@ -140,16 +143,11 @@ When reviver is active, the flow for each value is:
 
 Root reviver call at `endObject`/`endArray` works the same as in Assembler.
 
-### Filter pre-compilation
+### Filter matching
 
-At construction time:
-
-- String filters → `stringFilter(str, separator)` (same as filter-base).
-- RegExp filters → `regExpFilter(re, separator)`.
-- Function filters → used as-is.
-
-As an optimization: if all filters are string/RegExp based, pre-build the joined path string
-incrementally (push/pop segments) rather than joining the full array on each check.
+String and RegExp filters go through `PathMatcher` (`src/core/utils/path-matcher.js`), which `filterBase`
+shares. It keeps match state per level, so no check joins the whole path. Function filters are called
+with the path array.
 
 ## Usage examples
 
@@ -215,39 +213,3 @@ const asm = new FlexAssembler({
   }
 });
 ```
-
-## Execution plan
-
-### Phase 1: Implementation
-
-1. **`src/utils/flex-assembler.js`** — clone Assembler, split stack, add rule matching, custom
-   create/add/finalize, reviver composition. Export `FlexAssembler` class and `flexAssembler` factory.
-2. **`src/utils/flex-assembler.d.ts`** — TypeScript declarations.
-
-### Phase 2: Tests
-
-3. **`tests/test-flex-assembler.mjs`** — runtime tests:
-   - Default behavior (no rules) matches Assembler output.
-   - Object rules: Map, custom class, frozen objects.
-   - Array rules: Set, custom list.
-   - Root-level custom object.
-   - Nested custom objects (Map containing a Set).
-   - Finalize callback.
-   - Reviver + custom containers composing.
-   - String, RegExp, and function filters.
-   - `pathSeparator` option.
-   - `numberAsString` option.
-   - `tapChain` and `connectTo` usage.
-   - `jsonStreaming` with multiple top-level custom objects.
-4. **`tests/test-types-flex-assembler.mts`** — typing tests.
-
-### Phase 3: Documentation
-
-5. **`wiki/FlexAssembler.md`** — usage docs, API, options, examples.
-6. **Update `wiki/Home.md`** — add FlexAssembler to utilities section.
-7. **Update `ARCHITECTURE.md`** — add to project layout, dependency graph, import paths.
-8. **Update `AGENTS.md`** — add to project structure and architecture reference.
-
-### Phase 4: Verify
-
-9. `npm test` + `npm run ts-check` + `npm run lint`.

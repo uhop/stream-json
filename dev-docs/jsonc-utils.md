@@ -1,5 +1,7 @@
 # JSONC Utils
 
+> **History.** This is the plan that JSONC support was built from, and parts of it no longer hold. Comments arrive as `startComment`, `commentChunk`, and `endComment`, plus a packed `commentValue`; there is no `comment` token. `streamCommas` and `useCommas` stream and render commas. The tokenizer uses `charCodeAt` instead of regular expressions. The reason for a fork still stands. For the current design, see [ARCHITECTURE.md](../ARCHITECTURE.md) § JSONC support.
+
 Implementation plan for JSONC (JSON with Comments) support. Spec: https://jsonc.org/
 
 ## Design decisions
