@@ -3,6 +3,7 @@
 import {none} from 'stream-chain/core';
 
 import {assembler} from '../assembler.js';
+import valueTokens from '../utils/value-tokens.js';
 
 class Counter {
   constructor(initialDepth) {
@@ -47,6 +48,8 @@ const streamBase =
       return chunk => {
         switch (state) {
           case 'first':
+            // a token of an extension can precede the value, such as a JSONC comment
+            if (valueTokens[chunk.name] !== 1) break;
             first(chunk);
             state = 'accept';
           // fall through
@@ -67,6 +70,7 @@ const streamBase =
     return chunk => {
       switch (state) {
         case 'first':
+          if (valueTokens[chunk.name] !== 1) break;
           first(chunk);
           state = 'check';
         // fall through

@@ -4,19 +4,9 @@ import {flushable, many, none, stop, isMany, getManyValues} from 'stream-chain/c
 
 import PathMatcher from '../utils/path-matcher.js';
 import DEFAULT_MAX_DEPTH from '../utils/max-depth.js';
+import valueTokens from '../utils/value-tokens.js';
 
-const checkableTokens = {
-    startObject: 1,
-    startArray: 1,
-    startString: 1,
-    startNumber: 1,
-    nullValue: 1,
-    trueValue: 1,
-    falseValue: 1,
-    stringValue: 1,
-    numberValue: 1
-  },
-  stopTokens = {
+const stopTokens = {
     startObject: 'endObject',
     startArray: 'endArray',
     startString: 'endString',
@@ -212,7 +202,7 @@ const filterBase =
 
         // check the token
         let action = nonCheckableAction;
-        if (checkableTokens[chunk.name] === 1) {
+        if (valueTokens[chunk.name] === 1) {
           if (stack.length > maxDepth) throw new RangeError(`filter: JSON nesting depth exceeds maxDepth (${maxDepth})`);
           if (resync) {
             state = 'all';

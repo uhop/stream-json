@@ -22,6 +22,7 @@ src/                       # Source code
 │   ├── utils/{batch,verifier,with-parser,flex-assembler}.{js,d.ts}
 │   ├── utils/path-matcher.{js,d.ts}  # internal: incremental path matching for filters and FlexAssembler
 │   ├── utils/max-depth.{js,d.ts}     # internal: the default maxDepth for parsers, verifiers, filters, FlexAssembler
+│   ├── utils/value-tokens.{js,d.ts}  # internal: the tokens that open a value, for filters and streamers
 │   ├── utils/max-packed-length.{js,d.ts}  # internal: the default maxPackedLength for the parsers
 │   ├── jsonl/{parser,stringer}.{js,d.ts}
 │   └── jsonc/{parser,stringer,verifier}.{js,d.ts}
@@ -228,16 +229,17 @@ src/stringer.js ── stream-chain (flushable, none, asStream)
 src/emitter.js ── node:stream (Writable), src/web/emitter.js
 src/web/emitter.js ── (global EventTarget, CustomEvent, WritableStream)
 
-src/filters/filter-base.js ── stream-chain (flushable, many, none, stop, isMany, getManyValues), core/utils/path-matcher.js, core/utils/max-depth.js
+src/filters/filter-base.js ── stream-chain (flushable, many, none, stop, isMany, getManyValues), core/utils/path-matcher.js, core/utils/max-depth.js, core/utils/value-tokens.js
 src/core/utils/path-matcher.js ── (standalone, no imports)
 src/core/utils/max-depth.js ── (standalone, no imports)
+src/core/utils/value-tokens.js ── (standalone, no imports)
 src/core/utils/max-packed-length.js ── (standalone, no imports)
 src/filters/pick.js ── filter-base.js, with-parser.js
 src/filters/replace.js ── stream-chain (none, isMany, getManyValues, combineManyMut, many), filter-base.js, with-parser.js
 src/filters/ignore.js ── stream-chain (none), filter-base.js, with-parser.js
 src/filters/filter.js ── filter-base.js, with-parser.js
 
-src/streamers/stream-base.js ── stream-chain (none), assembler.js
+src/streamers/stream-base.js ── stream-chain (none), assembler.js, core/utils/value-tokens.js
 src/streamers/stream-values.js ── stream-chain (none), stream-base.js, with-parser.js
 src/streamers/stream-array.js ── stream-chain (none), stream-base.js, with-parser.js
 src/streamers/stream-object.js ── stream-chain (none), stream-base.js, with-parser.js

@@ -97,14 +97,18 @@ const stringer = options => {
             return none;
           }
         // intentional fall down
-        default:
+        default: {
+          const symbol = symbols[chunk.name];
+          // a token of an extension, such as JSONC's: not JSON
+          if (symbol === undefined) return none;
           if (depth) {
             if (noCommaAfter[prev] !== 1) result += ',';
           } else {
             if (noSpaceAfter[prev] !== 1 && noSpaceBefore[chunk.name] !== 1) result += ' ';
           }
-          result += symbols[chunk.name];
+          result += symbol;
           break;
+        }
       }
       if (depthIncrement[chunk.name]) {
         ++depth;

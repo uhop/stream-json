@@ -474,6 +474,27 @@ test('parser: documents generated from the grammar parse as JSON.parse parses th
   );
 });
 
+const textOutcome = async (chunks, stages) => {
+  try {
+    return {ok: true, value: (await outputOf(chunks, stages)).join('')};
+  } catch {
+    return {ok: false};
+  }
+};
+
+test('jsonc parser → stringer: JSONC comes out as the plain JSON', async t => {
+  await t.prop(
+    [grammarTexts(), fc.boolean(), fc.boolean(), offsets()],
+    async ([json, jsonc], streamCommas, useValues, cuts) =>
+      sameOutcome(
+        await textOutcome(splitAt(jsonc, cuts), [jsoncParser({streamCommas}), stringer({useValues})]),
+        await textOutcome([json], [parser(), stringer({useValues})])
+      ),
+    {numRuns: 200},
+    'whitespace, comment, and comma tokens leave no trace'
+  );
+});
+
 test('parser: a mutated document is accepted or rejected as JSON.parse does', async t => {
   await t.prop(
     [grammarTexts(), fc.nat(), fc.constantFrom('delete', 'insert', 'replace'), fc.constantFrom(...'{}[],:"\\01-+.eEtnux /*', '\u0001', 'é'), offsets()],

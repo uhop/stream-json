@@ -5,8 +5,15 @@ import {none} from 'stream-chain/core';
 import jsoncParser from '../../src/jsonc/parser.js';
 import jsoncStringer from '../../src/jsonc/stringer.js';
 import Assembler from '../../src/assembler.js';
+import FlexAssembler from '../../src/utils/flex-assembler.js';
+import {stringer} from '../../src/stringer.js';
 import {streamArray} from '../../src/streamers/stream-array.js';
+import {streamObject} from '../../src/streamers/stream-object.js';
+import {streamValues} from '../../src/streamers/stream-values.js';
 import {pick} from '../../src/filters/pick.js';
+import {ignore} from '../../src/filters/ignore.js';
+import {replace} from '../../src/filters/replace.js';
+import {filter} from '../../src/filters/filter.js';
 
 import {readString} from '../helpers.js';
 
@@ -32,6 +39,71 @@ const roundTrip = (input, options, quant) =>
     pipeline.on('error', reject);
     pipeline.on('end', () => resolve(result));
   });
+
+// plain components on JSONC tokens
+
+const collect = (input, stages) =>
+  new Promise((resolve, reject) => {
+    const result = [];
+    const pipeline = chain([readString(input), ...stages]);
+    pipeline.on('data', chunk => result.push(chunk));
+    pipeline.on('error', reject);
+    pipeline.on('end', () => resolve(result));
+  });
+
+const assembleWith = async (input, asm) => {
+  for (const token of await collect(input, [jsoncParser({streamCommas: true})])) asm.consume(token);
+  return asm.current;
+};
+
+test('jsonc parser: plain components ignore the tokens they do not know', async t => {
+  const input = '// top\n{ "a": [1, /* one */ 2, {"x": "s"},], /* two */ "b": {"c": null, }, "d": true } // end',
+    value = {a: [1, 2, {x: 's'}], b: {c: null}, d: true},
+    through = async (...stages) => (await collect(input, [jsoncParser({streamCommas: true}), ...stages, stringer()])).join('');
+
+  t.equal(await through(), JSON.stringify(value), 'stringer');
+  for (const options of [{useValues: true}, {makeArray: true}]) {
+    const text = (await collect(input, [jsoncParser(), stringer(options)])).join('');
+    t.equal(text, JSON.stringify(options.makeArray ? [value] : value), 'stringer ' + Object.keys(options)[0]);
+  }
+  t.equal((await collect('/* only */ ', [jsoncParser({jsonStreaming: true}), stringer({makeArray: true})])).join(''), '[]', 'stringer: no values');
+
+  t.equal(await through(pick({filter: 'b'})), '{"c":null}', 'pick');
+  t.equal(await through(ignore({filter: 'a'})), '{"b":{"c":null},"d":true}', 'ignore');
+  t.equal(await through(replace({filter: 'a', replacement: 0})), '{"a":0,"b":{"c":null},"d":true}', 'replace');
+  t.equal(await through(filter({filter: 'b.c'})), '{"b":{"c":null}}', 'filter');
+
+  const values = async (text, stage) => (await collect(text, [jsoncParser({streamCommas: true}), stage])).map(item => item.value);
+  t.deepEqual(await values(input, streamValues()), [value], 'streamValues');
+  t.deepEqual(await values(input, streamObject()), Object.values(value), 'streamObject');
+  t.deepEqual(await values(' /* top */ [1, /* one */ {"x": 2}, ]', streamArray()), [1, {x: 2}], 'streamArray');
+  const objectFilter = () => true;
+  t.deepEqual(await values(input, streamObject({objectFilter})), Object.values(value), 'streamObject: objectFilter');
+  t.deepEqual(await values('// top\n[1, 2]', streamArray({objectFilter})), [1, 2], 'streamArray: objectFilter');
+
+  t.deepEqual(await assembleWith(input, new Assembler()), value, 'Assembler');
+  t.deepEqual(await assembleWith(input, new FlexAssembler({})), value, 'FlexAssembler');
+});
+
+test('jsonc parser: streamers still reject a wrong top-level value after a comment', async t => {
+  const messageOf = async (text, stage, options) => {
+    try {
+      await collect('/* top */ ' + text, [jsoncParser(options), stage]);
+      return null;
+    } catch (error) {
+      return error.message;
+    }
+  };
+  const unpacked = {packStrings: false, packNumbers: false};
+  for (const options of [undefined, {objectFilter: () => true}]) {
+    for (const text of ['{}', '"x"', '1', 'null']) {
+      t.equal(await messageOf(text, streamArray(options), unpacked), 'Top-level object should be an array.', 'streamArray: ' + text);
+    }
+    for (const text of ['[]', '"x"', '1', 'null']) {
+      t.equal(await messageOf(text, streamObject(options), unpacked), 'Top-level object should be an object.', 'streamObject: ' + text);
+    }
+  }
+});
 
 // JSON compatibility
 
