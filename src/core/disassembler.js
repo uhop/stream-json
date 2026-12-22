@@ -11,6 +11,22 @@ function* dump(value, options, processed) {
     }
   }
 
+  // boxed primitives unwrap, as in JSON.stringify: ToNumber/ToString for Number/String
+  // wrappers, the internal value for Boolean (Boolean(value) would always be true)
+  if (value instanceof Number) {
+    value = Number(value);
+  } else if (value instanceof String) {
+    value = String(value);
+  } else if (value instanceof Boolean) {
+    value = Boolean.prototype.valueOf.call(value);
+  } else if (Object.prototype.toString.call(value) === '[object BigInt]') {
+    try {
+      value = BigInt.prototype.valueOf.call(value);
+    } catch {
+      // not a boxed bigint: keep the object
+    }
+  }
+
   switch (typeof value) {
     case 'function':
     case 'symbol':

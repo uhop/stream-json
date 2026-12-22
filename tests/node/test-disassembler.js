@@ -398,3 +398,17 @@ test.asPromise('disassembler: holder-aware replacer through Node streams', (t, r
   });
   pipeline.end({a: 1, b: 2});
 });
+
+test('disassembler: boxed primitives unwrap like JSON.stringify', t => {
+  for (const [title, value] of [
+    ['boxed number at the root', new Number(3)],
+    ['boxed string at the root', new String('x')],
+    ['boxed boolean at the root', new Boolean(false)],
+    ['boxed values in containers', {a: new Number(1), b: [new String('y'), new Boolean(true)]}],
+    ['extra properties on a boxed value are dropped', {a: Object.assign(new Number(1), {extra: 2})}],
+    ['boxed NaN becomes null', {a: new Number(NaN)}]
+  ]) {
+    t.equal(stringify(value), JSON.stringify(value), title);
+  }
+  t.equal(stringify({a: Object(10n)}), '{"a":10}', 'boxed bigint follows the bigint extension');
+});

@@ -315,3 +315,21 @@ test.asPromise('disassembler (web): holder-aware replacer through Web streams', 
     reject(error);
   }
 });
+
+test('disassembler (web): boxed primitives unwrap like JSON.stringify', t => {
+  const fn = disassembler({streamValues: false});
+  t.deepEqual(
+    [...fn({a: new Number(1), b: [new String('y'), new Boolean(false)]})],
+    [
+      {name: 'startObject'},
+      {name: 'keyValue', value: 'a'},
+      {name: 'numberValue', value: '1'},
+      {name: 'keyValue', value: 'b'},
+      {name: 'startArray'},
+      {name: 'stringValue', value: 'y'},
+      {name: 'falseValue', value: false},
+      {name: 'endArray'},
+      {name: 'endObject'}
+    ]
+  );
+});
