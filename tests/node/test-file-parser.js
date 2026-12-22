@@ -88,15 +88,15 @@ test('parseFile: named `parser` alias === parseFile (matches file name)', t => {
   t.equal(parseJsoncFileAlias, parseJsoncFile, 'JSONC: parser === parseFile');
 });
 
-test.asPromise('parseFile: respects readBlockSize option', async (t, resolve) => {
-  // tiny block size forces many block boundaries; output must be identical
+test('parseFile: every readBlockSize gives the same value', async t => {
   await inTempDir(async dir => {
-    const value = {message: 'hello world', items: [1, 2, 3, 4, 5]};
-    const path = join(dir, 'small-blocks.json');
-    await writeFile(path, JSON.stringify(value));
-    const asm = new Assembler();
-    const built = await drain(pipe(parseFile({readBlockSize: 4}), asm.tapChain)(path));
-    t.deepEqual(built, value);
+    const value = {message: 'hello é😀', items: [1, 2, 3, 4, 5]},
+      bytes = Buffer.from(JSON.stringify(value)),
+      path = join(dir, 'small-blocks.json');
+    await writeFile(path, bytes);
+    for (let readBlockSize = 1; readBlockSize <= bytes.length; ++readBlockSize) {
+      const asm = new Assembler();
+      t.deepEqual(await drain(pipe(parseFile({readBlockSize}), asm.tapChain)(path)), value, `readBlockSize: ${readBlockSize}`);
+    }
   });
-  resolve();
 });

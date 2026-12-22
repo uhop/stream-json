@@ -6,11 +6,10 @@ import verifier from '../../src/web/utils/verifier.js';
 import jsoncParser from '../../src/web/jsonc/parser.js';
 import jsoncVerifier from '../../src/web/jsonc/verifier.js';
 
-import {readWebString, drain} from '../web-helpers.js';
+import {drain, everySplit, readWebString} from '../web-helpers.js';
 
 const BOM = '﻿';
 const doc = '{"a":1}';
-const splitBOM = () => [Uint8Array.of(0xef), Uint8Array.of(0xbb), Uint8Array.of(0xbf), new TextEncoder().encode(doc)];
 
 const values = tokens => tokens.filter(token => token.name === 'keyValue' || token.name === 'numberValue').map(token => token.value);
 
@@ -22,8 +21,8 @@ for (const [name, make] of [
     t.deepEqual(values(await drain(chain([readWebString(BOM + doc), make()]))), ['a', '1']);
   });
 
-  test(`${name} (web): drops a leading BOM split over byte chunks`, async t => {
-    t.deepEqual(values(await drain(chain([readWebString(splitBOM()), make()]))), ['a', '1']);
+  test(`${name} (web): drops a leading BOM at every split`, async t => {
+    for (const [title, parts] of everySplit(BOM + doc)) t.deepEqual(values(await drain(chain([readWebString(parts), make()]))), ['a', '1'], title);
   });
 
   test(`${name} (web): keeps a leading BOM with ignoreBOM`, async t => {
@@ -43,8 +42,8 @@ for (const [name, make] of [
     await t.resolves(drain(chain([readWebString(BOM + doc), make()])));
   });
 
-  test(`${name} (web): drops a leading BOM split over byte chunks`, async t => {
-    await t.resolves(drain(chain([readWebString(splitBOM()), make()])));
+  test(`${name} (web): drops a leading BOM at every split`, async t => {
+    for (const [title, parts] of everySplit(BOM + doc)) await t.resolves(drain(chain([readWebString(parts), make()])), title);
   });
 
   test(`${name} (web): keeps a leading BOM with ignoreBOM`, async t => {

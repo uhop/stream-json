@@ -2,25 +2,18 @@
 
 import {Readable, Writable} from 'node:stream';
 
-export {Counter, delay, webStreamToArray, writeAndCollect, parseString, readWebString, drain} from './web-helpers.js';
+import {chunksOf} from './web-helpers.js';
+
+export {Counter, chunksOf, delay, drain, everySplit, readWebString, webStreamToArray, writeAndCollect} from './web-helpers.js';
 export {default as default} from './web-helpers.js';
 
-export const readString = (string, quant, options) =>
+export const readString = (input, quant, options) =>
   new Readable({
     objectMode: true,
     ...options,
     read() {
-      if (isNaN(quant)) {
-        this.push(string, 'utf8');
-      } else if (string instanceof Buffer) {
-        for (let i = 0; i < string.length; i += quant) {
-          this.push(string.subarray(i, i + quant));
-        }
-      } else {
-        for (let i = 0; i < string.length; i += quant) {
-          this.push(string.substring(i, i + quant), 'utf8');
-        }
-      }
+      const parts = Array.isArray(input) ? input : quant ? chunksOf(input, quant) : [input];
+      for (const part of parts) this.push(part, 'utf8');
       this.push(null);
     }
   });

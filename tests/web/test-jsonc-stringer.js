@@ -8,19 +8,19 @@ import jsoncParser from '../../src/web/jsonc/parser.js';
 import jsoncStringer from '../../src/web/jsonc/stringer.js';
 import stringer from '../../src/web/stringer.js';
 
-import {readWebString, drain} from '../web-helpers.js';
+import {drain, everySplit, readWebString} from '../web-helpers.js';
 
-const roundTrip = async (input, options, quant) => {
-  const pipeline = chain([readWebString(input, quant), jsoncParser(options), jsoncStringer()]);
+const roundTrip = async (input, options) => {
+  const pipeline = chain([readWebString(input), jsoncParser(options), jsoncStringer()]);
   const out = await drain(pipeline);
   return out.join('');
 };
 
 test('stringer (web): JSONC comes out as JSON', async t => {
   const input = '{ "a": [1, /* one */ 2,], "b": true } // end';
-  for (let quant = 1; quant <= input.length; ++quant) {
-    const out = await drain(chain([readWebString(input, quant), jsoncParser(), stringer()]));
-    t.equal(out.join(''), '{"a":[1,2],"b":true}', 'chunks of ' + quant);
+  for (const [title, parts] of everySplit(input)) {
+    const out = await drain(chain([readWebString(parts), jsoncParser(), stringer()]));
+    t.equal(out.join(''), '{"a":[1,2],"b":true}', title);
   }
 });
 

@@ -10,7 +10,7 @@ import replace from '../../src/web/filters/replace.js';
 import filter from '../../src/web/filters/filter.js';
 import stringer from '../../src/web/stringer.js';
 
-import {readWebString, drain} from '../web-helpers.js';
+import {drain, everySplit, readWebString} from '../web-helpers.js';
 
 // `b` precedes the first match, so an unmatched value ends before `once` may act
 const doc = (first, second) => ({b: 'z', a: first, n: 5, c: {a: second}});
@@ -93,6 +93,8 @@ test('pick with once stops a pipe() run after its match', async t => {
 });
 
 test('pick (web) with once ends normally when its match ends the input', async t => {
-  const pipeline = chain([readWebString('{"rows":[1,2],"meta":{"x":1}}', 4), parser(), pick({filter: 'meta', once: true}), stringer()]);
-  t.equal((await drain(pipeline)).join(''), '{"x":1}');
+  for (const [title, parts] of everySplit('{"rows":[1,2],"meta":{"x":1}}')) {
+    const pipeline = chain([readWebString(parts), parser(), pick({filter: 'meta', once: true}), stringer()]);
+    t.equal((await drain(pipeline)).join(''), '{"x":1}', title);
+  }
 });

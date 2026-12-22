@@ -3,8 +3,9 @@ import chain from 'stream-chain';
 
 import parser from '../../src/parser.js';
 import Assembler from '../../src/assembler.js';
+import {streamValues} from '../../src/streamers/stream-values.js';
 
-import {readString} from '../helpers.js';
+import {drain, everySplit, readString} from '../helpers.js';
 
 test.asPromise('parser: streaming values', (t, resolve, reject) => {
   const input = '{"a": 1, "b": true, "c": ["d"]}',
@@ -173,71 +174,28 @@ test.asPromise('parser: survives roundtrip - empty array', survivesRoundtrip([])
 test.asPromise('parser: survives roundtrip - object', survivesRoundtrip({a: 1, b: true, c: 'd'}));
 test.asPromise('parser: survives roundtrip - array', survivesRoundtrip([1, 2, true, 'd', false]));
 
-const runSlidingWindowTest = quant => (t, resolve, reject) => {
+test('parser: every split gives the same object', async t => {
   const object = {
-      stringWithTabsAndNewlines: "Did it work?\nNo...\t\tI don't think so...",
-      anArray: [1, 2, true, 'tabs?\t\t\t\u0001\u0002\u0003', false]
-    },
-    input = JSON.stringify(object),
-    pipeline = readString(input, quant).pipe(parser.asStream()),
-    assembler = Assembler.connectTo(pipeline);
-
-  pipeline.on('error', reject);
-  pipeline.on('end', () => {
-    t.deepEqual(assembler.current, object);
-    resolve();
-  });
-};
-
-test.asPromise('parser: sliding window - 1', runSlidingWindowTest(1));
-test.asPromise('parser: sliding window - 2', runSlidingWindowTest(2));
-test.asPromise('parser: sliding window - 3', runSlidingWindowTest(3));
-test.asPromise('parser: sliding window - 4', runSlidingWindowTest(4));
-test.asPromise('parser: sliding window - 5', runSlidingWindowTest(5));
-test.asPromise('parser: sliding window - 6', runSlidingWindowTest(6));
-test.asPromise('parser: sliding window - 7', runSlidingWindowTest(7));
-test.asPromise('parser: sliding window - 8', runSlidingWindowTest(8));
-test.asPromise('parser: sliding window - 9', runSlidingWindowTest(9));
-test.asPromise('parser: sliding window - 10', runSlidingWindowTest(10));
-test.asPromise('parser: sliding window - 11', runSlidingWindowTest(11));
-test.asPromise('parser: sliding window - 12', runSlidingWindowTest(12));
-test.asPromise('parser: sliding window - 13', runSlidingWindowTest(13));
-
-const runJsonStreamingTest =
-  (len, sep = '') =>
-  (t, resolve, reject) => {
-    const objects = [];
-    for (let n = 0; n < len; n += 1) {
-      objects.push({
-        stringWithTabsAndNewlines: "Did it work?\nNo...\t\tI don't think so...",
-        anArray: [n + 1, n + 2, true, 'tabs?\t\t\t\u0001\u0002\u0003', false],
-        n
-      });
-    }
-
-    let json = [];
-    for (let n = 0; n < objects.length; n += 1) {
-      json.push(JSON.stringify(objects[n]));
-    }
-
-    const input = json.join(sep);
-    const pipeline = readString(input, 4).pipe(parser.asStream({jsonStreaming: true}));
-    Assembler.connectTo(pipeline, {
-      onDone: asm => {
-        const {current: obj} = asm;
-        const {n} = obj;
-        t.deepEqual(obj, objects[n]);
-      }
-    });
-
-    pipeline.on('error', reject);
-    pipeline.on('end', resolve);
+    stringWithTabsAndNewlines: "Did it work?\nNo...\t\tI don't think so...",
+    anArray: [1, -2.5e-7, true, 'tabs?\t\t\t\x01\x02\x03', false, null],
+    'é😀': 'é😀'
   };
+  for (const [title, parts] of everySplit(JSON.stringify(object))) {
+    const asm = new Assembler();
+    for (const token of await drain(chain([readString(parts), parser()]))) asm.consume(token);
+    t.deepEqual(asm.current, object, title);
+  }
+});
 
-test.asPromise('parser: json streaming - 1', runJsonStreamingTest(1, ''));
-test.asPromise('parser: json streaming - 5', runJsonStreamingTest(5, ''));
-test.asPromise('parser: json streaming - 5 with space', runJsonStreamingTest(5, ' '));
-test.asPromise('parser: json streaming - 5 with newline', runJsonStreamingTest(5, '\n'));
+const streamedValues = async parts => (await drain(chain([readString(parts), parser({jsonStreaming: true}), streamValues()]))).map(item => item.value);
+
+test('parser: json streaming, every split gives the same values', async t => {
+  const objects = [1, 2, 3].map(n => ({string: 'No...\t\té', anArray: [n, true, 'tabs?\t', false], n}));
+  for (const separator of ['', ' ', '\n']) {
+    const text = objects.map(object => JSON.stringify(object)).join(separator);
+    for (const [title, parts] of everySplit(text)) t.deepEqual(await streamedValues(parts), objects, JSON.stringify(separator) + ', ' + title);
+  }
+});
 
 test.asPromise('parser: error #1', (t, resolve, reject) => {
   const stream = parser.asStream();
@@ -317,64 +275,15 @@ test.asPromise('parser: issue #167 - tab', (t, resolve, reject) => {
   pipeline.on('end', reject);
 });
 
-test.asPromise('parser: jsonStreaming adjacent number then array', (t, resolve, reject) => {
-  const input = '123[4]',
-    pipeline = chain([readString(input), parser({jsonStreaming: true})]),
-    results = [];
-  Assembler.connectTo(pipeline, {onDone: asm => results.push(asm.current)});
-
-  pipeline.on('error', reject);
-  pipeline.on('end', () => {
-    t.equal(results.length, 2);
-    t.equal(results[0], 123);
-    t.deepEqual(results[1], [4]);
-    resolve();
-  });
-});
-
-test.asPromise('parser: jsonStreaming adjacent number then object', (t, resolve, reject) => {
-  const input = '42{"a":1}',
-    pipeline = chain([readString(input), parser({jsonStreaming: true})]),
-    results = [];
-  Assembler.connectTo(pipeline, {onDone: asm => results.push(asm.current)});
-
-  pipeline.on('error', reject);
-  pipeline.on('end', () => {
-    t.equal(results.length, 2);
-    t.equal(results[0], 42);
-    t.deepEqual(results[1], {a: 1});
-    resolve();
-  });
-});
-
-test.asPromise('parser: jsonStreaming adjacent number then string', (t, resolve, reject) => {
-  const input = '99"hello"',
-    pipeline = chain([readString(input), parser({jsonStreaming: true})]),
-    results = [];
-  Assembler.connectTo(pipeline, {onDone: asm => results.push(asm.current)});
-
-  pipeline.on('error', reject);
-  pipeline.on('end', () => {
-    t.equal(results.length, 2);
-    t.equal(results[0], 99);
-    t.equal(results[1], 'hello');
-    resolve();
-  });
-});
-
-test.asPromise('parser: jsonStreaming adjacent number then true', (t, resolve, reject) => {
-  const input = '7true',
-    pipeline = chain([readString(input, 2), parser({jsonStreaming: true})]),
-    results = [];
-  Assembler.connectTo(pipeline, {onDone: asm => results.push(asm.current)});
-
-  pipeline.on('error', reject);
-  pipeline.on('end', () => {
-    t.equal(results.length, 2);
-    t.equal(results[0], 7);
-    t.equal(results[1], true);
-    resolve();
-  });
+test('parser: jsonStreaming keeps a number apart from the value after it', async t => {
+  for (const [text, values] of [
+    ['123[4]', [123, [4]]],
+    ['42{"a":1}', [42, {a: 1}]],
+    ['99"hello"', [99, 'hello']],
+    ['7true', [7, true]]
+  ]) {
+    for (const [title, parts] of everySplit(text)) t.deepEqual(await streamedValues(parts), values, text + ', ' + title);
+  }
 });
 
 test.asPromise('parser: jsonStreaming number tokens for adjacent values', (t, resolve, reject) => {

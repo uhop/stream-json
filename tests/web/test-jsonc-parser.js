@@ -5,21 +5,31 @@ import test from 'tape-six';
 import {chain} from 'stream-chain/web';
 
 import jsoncParser from '../../src/web/jsonc/parser.js';
-import Assembler from '../../src/web/assembler.js';
 import streamArray from '../../src/web/streamers/stream-array.js';
 import pick from '../../src/web/filters/pick.js';
 
-import {readWebString, drain} from '../web-helpers.js';
+import {drain, everySplit, readWebString} from '../web-helpers.js';
 
 // helpers
 
-const parse = async (input, options, quant) => {
-  const pipeline = chain([readWebString(input, quant), jsoncParser(options)]);
+const parse = async (input, options) => {
+  const pipeline = chain([readWebString(input), jsoncParser(options)]);
   return drain(pipeline);
 };
 
 const trivia = {whitespace: 1, startComment: 1, commentChunk: 1, endComment: 1, commentValue: 1};
 const structural = tokens => tokens.filter(t => trivia[t.name] !== 1);
+
+// a split may cut a run of text or whitespace into several tokens
+const joinChunks = tokens => {
+  const result = [];
+  for (const token of tokens) {
+    const last = result[result.length - 1];
+    if (last?.name === token.name && (token.name === 'whitespace' || token.name.endsWith('Chunk'))) last.value += token.value;
+    else result.push({...token});
+  }
+  return result;
+};
 
 // JSON compatibility
 
@@ -259,21 +269,6 @@ test.asPromise('jsonc parser (web): comment-like in string', async (t, resolve, 
   }
 });
 
-test.asPromise('jsonc parser (web): chunked input', async (t, resolve, reject) => {
-  try {
-    const input = '{\n// comment\n"a": /* inline */ 1\n}';
-    const result = await parse(input, undefined, 3);
-    const comments = result.filter(t => t.name === 'commentValue');
-    t.equal(comments.length, 2);
-    const s = structural(result);
-    t.equal(s[0].name, 'startObject');
-    t.equal(s[s.length - 1].name, 'endObject');
-    resolve();
-  } catch (e) {
-    reject(e);
-  }
-});
-
 test.asPromise('jsonc parser (web): empty input with comments only', async (t, resolve, reject) => {
   try {
     const input = '// just a comment\nnull';
@@ -317,36 +312,6 @@ test.asPromise('jsonc parser (web): works with pick filter', async (t, resolve, 
   }
 });
 
-// Sliding window
-
-const runSlidingWindowTest = quant => async (t, resolve, reject) => {
-  try {
-    const input = '{\n  // line comment\n  "a": 1,\n  "b": /* inline */ true,\n  "c": ["d", 2,],\n}';
-    const expected = {a: 1, b: true, c: ['d', 2]};
-    const pipeline = chain([readWebString(input, quant), jsoncParser()]);
-    const asm = Assembler.connectTo(pipeline.readable);
-    await new Promise(r => setTimeout(r, 30));
-    t.deepEqual(asm.current, expected);
-    resolve();
-  } catch (e) {
-    reject(e);
-  }
-};
-
-test.asPromise('jsonc parser (web): sliding window - 1', runSlidingWindowTest(1));
-test.asPromise('jsonc parser (web): sliding window - 2', runSlidingWindowTest(2));
-test.asPromise('jsonc parser (web): sliding window - 3', runSlidingWindowTest(3));
-test.asPromise('jsonc parser (web): sliding window - 4', runSlidingWindowTest(4));
-test.asPromise('jsonc parser (web): sliding window - 5', runSlidingWindowTest(5));
-test.asPromise('jsonc parser (web): sliding window - 6', runSlidingWindowTest(6));
-test.asPromise('jsonc parser (web): sliding window - 7', runSlidingWindowTest(7));
-test.asPromise('jsonc parser (web): sliding window - 8', runSlidingWindowTest(8));
-test.asPromise('jsonc parser (web): sliding window - 9', runSlidingWindowTest(9));
-test.asPromise('jsonc parser (web): sliding window - 10', runSlidingWindowTest(10));
-test.asPromise('jsonc parser (web): sliding window - 11', runSlidingWindowTest(11));
-test.asPromise('jsonc parser (web): sliding window - 12', runSlidingWindowTest(12));
-test.asPromise('jsonc parser (web): sliding window - 13', runSlidingWindowTest(13));
-
 // comments mirror chunked strings: streamed startComment / commentChunk / endComment, packed commentValue
 
 const commentTokens = tokens => tokens.filter(t => trivia[t.name] === 1 && t.name !== 'whitespace');
@@ -375,34 +340,25 @@ test.asPromise('jsonc parser (web): comment forms mirror strings', async (t, res
   }
 });
 
-['{/* block\ncomment */"a": 1}', '{"a": 1 // line\r\n}', '[/**/ 1, /*/ x */ 2] // tail', '// a\r\n// b\n[1]'].forEach(input =>
-  [1, 2, 3, 5].forEach(quant =>
-    test.asPromise('jsonc parser (web): comments chunked ' + JSON.stringify(input) + ' (quant=' + quant + ')', async (t, resolve, reject) => {
-      try {
-        const whole = await parse(input),
-          chunked = await parse(input, undefined, quant);
-        t.deepEqual(structural(chunked), structural(whole), 'structural tokens unchanged');
-        const values = chunked.filter(x => x.name === 'commentValue').map(x => x.value);
-        t.deepEqual(
-          values,
-          whole.filter(x => x.name === 'commentValue').map(x => x.value),
-          'packed comments unchanged'
-        );
-        const joined = [];
-        let current = null;
-        for (const x of chunked) {
-          if (x.name === 'startComment') current = '';
-          else if (x.name === 'commentChunk') current += x.value;
-          else if (x.name === 'endComment') {
-            joined.push(current);
-            current = null;
-          }
-        }
-        t.deepEqual(joined, values, 'chunks concatenate to the packed value');
-        resolve();
-      } catch (e) {
-        reject(e);
-      }
-    })
-  )
-);
+// a comment may straddle chunk boundaries: the scan resumes, the chunks concatenate
+// to the packed value, and the rest of the stream is unchanged
+test('jsonc parser (web): every split gives the same tokens', async t => {
+  for (const input of [
+    '{/* block\ncomment é😀 */"a": 1}',
+    '{"a": 1 // line é😀\r\n}',
+    '[/**/ 1, /*/ x */ 2] // tail',
+    '// a\r\n// b\n[1]',
+    '{\n  // line comment\n  "a": 1,\n  "b": /* inline */ true,\n  "c": ["d", 2,],\n}'
+  ]) {
+    const whole = joinChunks(await parse(input));
+    for (const [title, parts] of everySplit(input)) {
+      const tokens = joinChunks(await parse(parts));
+      t.deepEqual(tokens, whole, JSON.stringify(input) + ', ' + title);
+    }
+    t.deepEqual(
+      whole.filter(token => token.name === 'commentChunk').map(token => token.value),
+      whole.filter(token => token.name === 'commentValue').map(token => token.value),
+      'chunks concatenate to the packed value'
+    );
+  }
+});

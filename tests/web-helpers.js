@@ -3,22 +3,31 @@
 // Pure + Web-Streams test helpers. Importing this file must not pull `node:*`
 // — these helpers back the browser-safe `tests/web/` test set.
 
-// Wrap a string (or pre-chunked array) as a Web `ReadableStream`. Mirror of
-// `readString` from `tests/helpers.js`: the same `quant` chunking semantics so
-// Node and Web tests can drive parsers with byte-identical chunk boundaries.
+// Slice a string by UTF-16 unit or a `Uint8Array` by byte.
+export const chunksOf = (input, size) => Array.from({length: Math.ceil(input.length / size)}, (_, i) => input.slice(i * size, (i + 1) * size));
+
+// Every chunk size from 1 to the whole input, over the text and over its UTF-8
+// bytes, so some chunk ends at every offset, inside a character too.
+export const everySplit = function* (text) {
+  for (const [unit, input] of [
+    ['unit', text],
+    ['byte', new TextEncoder().encode(text)]
+  ]) {
+    for (let size = 1; size <= input.length; ++size) yield [`${size}-${unit} chunks`, chunksOf(input, size)];
+  }
+};
+
+// Wrap a string, or an array of ready chunks, as a Web `ReadableStream`: the
+// mirror of `readString` from `tests/helpers.js`. `quant` is a chunk size.
 //
 // Usage: `chain([readWebString(input), parser(), stringer()])` is the Web
 // equivalent of `chain([readString(input), parser(), stringer()])` on Node.
 export const readWebString = (input, quant) => {
-  const chunks = Array.isArray(input)
-    ? input
-    : !isNaN(quant) && input.length > quant
-      ? Array.from({length: Math.ceil(input.length / quant)}, (_, i) => input.slice(i * quant, (i + 1) * quant))
-      : [input];
+  const parts = Array.isArray(input) ? input : quant ? chunksOf(input, quant) : [input];
   let i = 0;
   return new ReadableStream({
     pull(controller) {
-      if (i < chunks.length) controller.enqueue(chunks[i++]);
+      if (i < parts.length) controller.enqueue(parts[i++]);
       else controller.close();
     }
   });
@@ -79,15 +88,6 @@ export const writeAndCollect = async (transform, values) => {
   })();
   await Promise.all([writeP, readP]);
   return out;
-};
-
-// Feed a single string (or sequence of string chunks) through a parser-style
-// TransformStream pair; collect token objects. The web-side equivalent of
-// `chain([readString(input), parser({...})])` + on('data') drain.
-export const parseString = async (transform, input, {quant} = {}) => {
-  const chunks =
-    quant && input.length > quant ? Array.from({length: Math.ceil(input.length / quant)}, (_, i) => input.slice(i * quant, (i + 1) * quant)) : [input];
-  return writeAndCollect(transform, chunks);
 };
 
 // Build a web chain from a list of TransformStream pairs (each `{readable, writable}`),

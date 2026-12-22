@@ -7,9 +7,9 @@ import {chain} from 'stream-chain/web';
 
 import jsonlParser from '../../src/web/jsonl/parser.js';
 
-import {readWebString, drain} from '../web-helpers.js';
+import {drain, everySplit, readWebString} from '../web-helpers.js';
 
-const roundtrip = (len, quant) => async (t, resolve, reject) => {
+const roundtrip = len => async (t, resolve, reject) => {
   try {
     const objects = [];
     for (let n = 0; n < len; n += 1) {
@@ -26,7 +26,7 @@ const roundtrip = (len, quant) => async (t, resolve, reject) => {
     }
 
     const input = json.join('\n');
-    const pipeline = chain([readWebString(input, quant), jsonlParser()]);
+    const pipeline = chain([readWebString(input), jsonlParser()]);
     const out = await drain(pipeline);
     const result = out.map(chunk => chunk.value);
     t.deepEqual(result, objects);
@@ -41,8 +41,19 @@ test.asPromise('jsonl parser (web): len=2', roundtrip(2));
 test.asPromise('jsonl parser (web): len=3', roundtrip(3));
 test.asPromise('jsonl parser (web): len=5', roundtrip(5));
 test.asPromise('jsonl parser (web): len=10', roundtrip(10));
-test.asPromise('jsonl parser (web): len=5 quant=3', roundtrip(5, 3));
-test.asPromise('jsonl parser (web): len=10 quant=7', roundtrip(10, 7));
+
+test('jsonl parser (web): every split gives the same objects', async t => {
+  const objects = [1, 2, 3].map(n => ({string: 'No...\t\té😀', anArray: [n, true, 'tabs?\t', false], n})),
+    text = objects.map(object => JSON.stringify(object)).join('\n');
+  for (const [title, parts] of everySplit(text)) {
+    const items = await drain(chain([readWebString(parts), jsonlParser()]));
+    t.deepEqual(
+      items.map(item => item.value),
+      objects,
+      title
+    );
+  }
+});
 
 test.asPromise('jsonl parser (web): invalid JSON at end (checkErrors)', async (t, resolve, reject) => {
   try {

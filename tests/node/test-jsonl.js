@@ -3,13 +3,14 @@ import zlib from 'node:zlib';
 import {Writable, Transform} from 'node:stream';
 
 import test from 'tape-six';
+import chain from 'stream-chain';
 
 import jsonlParser from '../../src/jsonl/parser.js';
 import jsonlStringer from '../../src/jsonl/stringer.js';
 
-import {readString} from '../helpers.js';
+import {drain, everySplit, readString} from '../helpers.js';
 
-const roundtrip = (len, quant) => (t, resolve, reject) => {
+const roundtrip = len => (t, resolve, reject) => {
   const objects = [];
   for (let n = 0; n < len; n += 1) {
     objects.push({
@@ -27,7 +28,7 @@ const roundtrip = (len, quant) => (t, resolve, reject) => {
   const input = json.join('\n'),
     result = [];
 
-  const pipeline = readString(input, quant).pipe(jsonlParser.asStream());
+  const pipeline = readString(input).pipe(jsonlParser.asStream());
 
   pipeline.on('data', chunk => result.push(chunk.value));
   pipeline.on('error', reject);
@@ -42,8 +43,19 @@ test.asPromise('jsonl parser: len=2', roundtrip(2));
 test.asPromise('jsonl parser: len=3', roundtrip(3));
 test.asPromise('jsonl parser: len=5', roundtrip(5));
 test.asPromise('jsonl parser: len=10', roundtrip(10));
-test.asPromise('jsonl parser: len=5 quant=3', roundtrip(5, 3));
-test.asPromise('jsonl parser: len=10 quant=7', roundtrip(10, 7));
+
+test('jsonl parser: every split gives the same objects', async t => {
+  const objects = [1, 2, 3].map(n => ({string: 'No...\t\té😀', anArray: [n, true, 'tabs?\t', false], n})),
+    text = objects.map(object => JSON.stringify(object)).join('\n');
+  for (const [title, parts] of everySplit(text)) {
+    const items = await drain(chain([readString(parts), jsonlParser()]));
+    t.deepEqual(
+      items.map(item => item.value),
+      objects,
+      title
+    );
+  }
+});
 
 test.asPromise('jsonl parser: file', (t, resolve, reject) => {
   let count = 0;

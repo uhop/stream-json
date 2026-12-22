@@ -15,14 +15,14 @@ import {ignore} from '../../src/filters/ignore.js';
 import {replace} from '../../src/filters/replace.js';
 import {filter} from '../../src/filters/filter.js';
 
-import {readString} from '../helpers.js';
+import {everySplit, readString} from '../helpers.js';
 
 // helpers
 
-const parse = (input, options, quant) =>
+const parse = (input, options) =>
   new Promise((resolve, reject) => {
     const result = [];
-    const pipeline = chain([readString(input, quant), jsoncParser(options)]);
+    const pipeline = chain([readString(input), jsoncParser(options)]);
     pipeline.on('data', chunk => result.push(chunk));
     pipeline.on('error', reject);
     pipeline.on('end', () => resolve(result));
@@ -31,10 +31,21 @@ const parse = (input, options, quant) =>
 const trivia = {whitespace: 1, startComment: 1, commentChunk: 1, endComment: 1, commentValue: 1};
 const structural = tokens => tokens.filter(t => trivia[t.name] !== 1);
 
-const roundTrip = (input, options, quant) =>
+// a split may cut a run of text or whitespace into several tokens
+const joinChunks = tokens => {
+  const result = [];
+  for (const token of tokens) {
+    const last = result[result.length - 1];
+    if (last?.name === token.name && (token.name === 'whitespace' || token.name.endsWith('Chunk'))) last.value += token.value;
+    else result.push({...token});
+  }
+  return result;
+};
+
+const roundTrip = (input, options) =>
   new Promise((resolve, reject) => {
     let result = '';
-    const pipeline = chain([readString(input, quant), jsoncParser(options), jsoncStringer()]);
+    const pipeline = chain([readString(input), jsoncParser(options), jsoncStringer()]);
     pipeline.on('data', chunk => (result += chunk));
     pipeline.on('error', reject);
     pipeline.on('end', () => resolve(result));
@@ -298,10 +309,10 @@ test.asPromise('jsonc parser: nested trailing commas', (t, resolve, reject) => {
 // Comma tokens (streamCommas parser option + useCommas stringer option)
 
 // round-trip that surfaces commas as tokens and renders them back verbatim
-const rtCommas = (input, quant) =>
+const rtCommas = input =>
   new Promise((resolve, reject) => {
     let result = '';
-    const pipeline = chain([readString(input, quant), jsoncParser({streamCommas: true}), jsoncStringer({useCommas: true})]);
+    const pipeline = chain([readString(input), jsoncParser({streamCommas: true}), jsoncStringer({useCommas: true})]);
     pipeline.on('data', chunk => (result += chunk));
     pipeline.on('error', reject);
     pipeline.on('end', () => resolve(result));
@@ -371,18 +382,13 @@ faithfulRoundTrips.forEach(input =>
   })
 );
 
-// resumability: commas, trivia, and closes may straddle chunk boundaries — the
-// comma byte is buffered when seen, so no lookahead/wait is involved
-['[1,\n/* c */]', '[\n  1,\n  2,\n]', '{"a": 1, "b": 2,}'].forEach(input =>
-  [1, 2, 3, 5].forEach(quant =>
-    test.asPromise('jsonc round-trip streamCommas chunked ' + JSON.stringify(input) + ' (quant=' + quant + ')', (t, resolve, reject) => {
-      rtCommas(input, quant).then(result => {
-        t.equal(result, input, 'byte-faithful across chunk boundaries');
-        resolve();
-      }, reject);
-    })
-  )
-);
+// commas, trivia, and closes may straddle chunk boundaries: the comma byte is
+// buffered when seen, so no lookahead or wait is involved
+test('jsonc round-trip streamCommas+useCommas: every split', async t => {
+  for (const input of [...faithfulRoundTrips, '[1,\n/* é😀 */]']) {
+    for (const [title, parts] of everySplit(input)) t.equal(await rtCommas(parts), input, JSON.stringify(input) + ', ' + title);
+  }
+});
 
 // useCommas auto-insert fallback: output stays valid even if comma tokens were
 // lost upstream (the stringer inserts a separator when no comma token preceded
@@ -446,18 +452,6 @@ test.asPromise('jsonc parser: comment-like in string', (t, resolve, reject) => {
     const strings = result.filter(t => t.name === 'stringValue');
     t.ok(strings.some(s => s.value === '// not a comment'));
     t.ok(strings.some(s => s.value === '/* also not */'));
-    resolve();
-  }, reject);
-});
-
-test.asPromise('jsonc parser: chunked input', (t, resolve, reject) => {
-  const input = '{\n// comment\n"a": /* inline */ 1\n}';
-  parse(input, undefined, 3).then(result => {
-    const comments = result.filter(t => t.name === 'commentValue');
-    t.equal(comments.length, 2);
-    const s = structural(result);
-    t.equal(s[0].name, 'startObject');
-    t.equal(s[s.length - 1].name, 'endObject');
     resolve();
   }, reject);
 });
@@ -553,35 +547,6 @@ test.asPromise('jsonc parser: asStream', (t, resolve, reject) => {
   });
 });
 
-// Sliding window
-
-const runSlidingWindowTest = quant => (t, resolve, reject) => {
-  const input = '{\n  // line comment\n  "a": 1,\n  "b": /* inline */ true,\n  "c": ["d", 2,],\n}';
-  const expected = {a: 1, b: true, c: ['d', 2]};
-  const pipeline = readString(input, quant).pipe(jsoncParser.asStream());
-  const assembler = Assembler.connectTo(pipeline);
-
-  pipeline.on('error', reject);
-  pipeline.on('end', () => {
-    t.deepEqual(assembler.current, expected);
-    resolve();
-  });
-};
-
-test.asPromise('jsonc parser: sliding window - 1', runSlidingWindowTest(1));
-test.asPromise('jsonc parser: sliding window - 2', runSlidingWindowTest(2));
-test.asPromise('jsonc parser: sliding window - 3', runSlidingWindowTest(3));
-test.asPromise('jsonc parser: sliding window - 4', runSlidingWindowTest(4));
-test.asPromise('jsonc parser: sliding window - 5', runSlidingWindowTest(5));
-test.asPromise('jsonc parser: sliding window - 6', runSlidingWindowTest(6));
-test.asPromise('jsonc parser: sliding window - 7', runSlidingWindowTest(7));
-test.asPromise('jsonc parser: sliding window - 8', runSlidingWindowTest(8));
-test.asPromise('jsonc parser: sliding window - 9', runSlidingWindowTest(9));
-test.asPromise('jsonc parser: sliding window - 10', runSlidingWindowTest(10));
-test.asPromise('jsonc parser: sliding window - 11', runSlidingWindowTest(11));
-test.asPromise('jsonc parser: sliding window - 12', runSlidingWindowTest(12));
-test.asPromise('jsonc parser: sliding window - 13', runSlidingWindowTest(13));
-
 test.asPromise('jsonc stringer: asStream', (t, resolve, reject) => {
   let result = '';
   const pipeline = chain([readString('{"a":1}'), jsoncParser()]);
@@ -626,48 +591,33 @@ test.asPromise('jsonc parser: comment forms mirror strings', async (t, resolve, 
   }
 });
 
-// resumability: a comment may straddle chunk boundaries — the scan resumes, the
-// chunks concatenate to the packed value, and the rest of the stream is unchanged
-['{/* block\ncomment */"a": 1}', '{"a": 1 // line\r\n}', '[/**/ 1, /*/ x */ 2] // tail', '// a\r\n// b\n[1]'].forEach(input =>
-  [1, 2, 3, 5].forEach(quant =>
-    test.asPromise('jsonc parser: comments chunked ' + JSON.stringify(input) + ' (quant=' + quant + ')', async (t, resolve, reject) => {
-      try {
-        const whole = await parse(input),
-          chunked = await parse(input, undefined, quant);
-        t.deepEqual(structural(chunked), structural(whole), 'structural tokens unchanged');
-        const values = chunked.filter(x => x.name === 'commentValue').map(x => x.value);
-        t.deepEqual(
-          values,
-          whole.filter(x => x.name === 'commentValue').map(x => x.value),
-          'packed comments unchanged'
-        );
-        const joined = [];
-        let current = null;
-        for (const x of chunked) {
-          if (x.name === 'startComment') current = '';
-          else if (x.name === 'commentChunk') current += x.value;
-          else if (x.name === 'endComment') {
-            joined.push(current);
-            current = null;
-          }
-        }
-        t.deepEqual(joined, values, 'chunks concatenate to the packed value');
-        resolve();
-      } catch (e) {
-        reject(e);
-      }
-    })
-  )
-);
+// a comment may straddle chunk boundaries: the scan resumes, the chunks concatenate
+// to the packed value, and the rest of the stream is unchanged
+test('jsonc parser: every split gives the same tokens', async t => {
+  for (const input of [
+    '{/* block\ncomment é😀 */"a": 1}',
+    '{"a": 1 // line é😀\r\n}',
+    '[/**/ 1, /*/ x */ 2] // tail',
+    '// a\r\n// b\n[1]',
+    '{\n  // line comment\n  "a": 1,\n  "b": /* inline */ true,\n  "c": ["d", 2,],\n}'
+  ]) {
+    const whole = joinChunks(await parse(input));
+    for (const [title, parts] of everySplit(input)) {
+      const tokens = joinChunks(await parse(parts));
+      t.deepEqual(tokens, whole, JSON.stringify(input) + ', ' + title);
+    }
+    t.deepEqual(
+      whole.filter(token => token.name === 'commentChunk').map(token => token.value),
+      whole.filter(token => token.name === 'commentValue').map(token => token.value),
+      'chunks concatenate to the packed value'
+    );
+  }
+});
 
-test.asPromise('jsonc stringer: useCommentValues renders packed comments', (t, resolve, reject) => {
+test('jsonc stringer: useCommentValues renders packed comments', async t => {
   const input = '{/* block */"a": 1, // line\n"b": [2]}';
-  let result = '';
-  const pipeline = chain([readString(input, 3), jsoncParser({streamCommas: true}), jsoncStringer({useCommentValues: true, useCommas: true})]);
-  pipeline.on('data', chunk => (result += chunk));
-  pipeline.on('error', reject);
-  pipeline.on('end', () => {
-    t.equal(result, input);
-    resolve();
-  });
+  for (const [title, parts] of everySplit(input)) {
+    const output = await collect(parts, [jsoncParser({streamCommas: true}), jsoncStringer({useCommentValues: true, useCommas: true})]);
+    t.equal(output.join(''), input, title);
+  }
 });

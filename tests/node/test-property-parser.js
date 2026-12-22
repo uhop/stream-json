@@ -20,6 +20,8 @@ import {ignore} from '../../src/filters/ignore.js';
 import {replace} from '../../src/filters/replace.js';
 import {filter} from '../../src/filters/filter.js';
 
+import {chunksOf} from '../helpers.js';
+
 // a Buffer is split at byte offsets, inside UTF-8 sequences too
 const splitAt = (text, offsets) => {
   const cuts = [...new Set(offsets.map(o => o % (text.length + 1)))].sort((a, b) => a - b);
@@ -421,13 +423,8 @@ const textsOf = weights => {
 };
 const grammarTexts = () => spellings().chain(textsOf);
 
-const piecesOf = (text, size) => {
-  const pieces = [];
-  for (let i = 0; i < text.length; i += size) pieces.push(text.slice(i, i + size));
-  return pieces;
-};
-// every piece size up to 12, as the sliding-window tests do, and a random set of cuts
-const splitsOf = (text, cuts) => [[text], ...Array.from({length: Math.min(text.length, 12)}, (_, i) => piecesOf(text, i + 1)), splitAt(text, cuts)];
+// every chunk size up to 12, and a random set of cuts
+const splitsOf = (text, cuts) => [[text], ...Array.from({length: Math.min(text.length, 12)}, (_, i) => chunksOf(text, i + 1)), splitAt(text, cuts)];
 
 const outcomeOf = async (chunks, factory) => {
   try {
@@ -532,7 +529,7 @@ test('parser: a mutated document is accepted or rejected as JSON.parse does', as
               ? json.slice(0, i) + ch + json.slice(i)
               : json.slice(0, i) + ch + json.slice(i + 1),
         expected = nativeOutcome(text);
-      for (const chunks of [[text], piecesOf(text, 1), splitAt(text, cuts)]) {
+      for (const chunks of [[text], chunksOf(text, 1), splitAt(text, cuts)]) {
         if (!sameOutcome(await outcomeOf(chunks, parser), expected)) return false;
       }
       return true;

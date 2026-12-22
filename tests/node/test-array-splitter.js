@@ -16,19 +16,14 @@ import arraySplitter, {jsonArraySplitter} from '../../src/utils/array-splitter.j
 import {parser} from '../../src/index.js';
 import {streamArray} from '../../src/streamers/stream-array.js';
 
+import {chunksOf} from '../helpers.js';
+
 const suite = fileURLToPath(new URL('../data/json-test-suite/test_parsing', import.meta.url));
 
 const collect = async (chunks, ...stages) => {
   const items = [];
   for await (const item of chain([Readable.from(chunks), ...stages])) items.push(item);
   return items;
-};
-
-// a string or a Buffer; a Buffer is split inside UTF-8 sequences too
-const split = (input, size) => {
-  const chunks = [];
-  for (let i = 0; i < input.length; i += size) chunks.push(typeof input == 'string' ? input.slice(i, i + size) : input.subarray(i, i + size));
-  return chunks;
 };
 
 const failure = async (chunks, options) => {
@@ -70,7 +65,7 @@ test('arraySplitter: items match parser() + streamArray() at every chunk size', 
   for (const input of [text, Buffer.from(text)]) {
     const wrong = [];
     for (let size = 1; size <= input.length; ++size) {
-      const items = await collect(split(input, size), arraySplitter());
+      const items = await collect(chunksOf(input, size), arraySplitter());
       if (JSON.stringify(items) !== JSON.stringify(reference)) wrong.push(size);
     }
     t.deepEqual(wrong, [], typeof input == 'string' ? 'strings' : 'buffers');
@@ -98,7 +93,7 @@ test('arraySplitter: malformed input', async t => {
   for (const text of cases) {
     t.equal(expected(text), 'error', `reference rejects ${JSON.stringify(text)}`);
     t.equal(await outcome([text]), 'error', `one chunk: ${JSON.stringify(text)}`);
-    t.equal(await outcome(split(text, 1)), 'error', `one unit per chunk: ${JSON.stringify(text)}`);
+    t.equal(await outcome(chunksOf(text, 1)), 'error', `one unit per chunk: ${JSON.stringify(text)}`);
   }
 });
 
@@ -117,7 +112,7 @@ test('arraySplitter: maxItemLength bounds the held item', async t => {
   t.ok((await failure(chunks, {maxItemLength: 100})) instanceof RangeError);
   t.equal((await collect(chunks, arraySplitter({maxItemLength: 101})))[0].value.length, 100);
   t.equal((await collect(chunks, arraySplitter({maxItemLength: Infinity})))[0].value.length, 100);
-  const short = split(JSON.stringify(Array(100).fill('xxxx')), 3);
+  const short = chunksOf(JSON.stringify(Array(100).fill('xxxx')), 3);
   t.equal((await collect(short, arraySplitter({maxItemLength: 6}))).length, 100, 'the cap is per item');
 });
 
@@ -158,7 +153,7 @@ test('arraySplitter: JSONTestSuite outcomes match JSON.parse', async t => {
     const buffer = await readFile(join(suite, name)),
       reference = expected(new TextDecoder().decode(buffer));
     t.equal(await outcome([buffer]), reference, `${name}: one chunk`);
-    t.equal(await outcome(split(buffer, 1)), reference, `${name}: one byte per chunk`);
+    t.equal(await outcome(chunksOf(buffer, 1)), reference, `${name}: one byte per chunk`);
   }
 });
 
@@ -173,7 +168,7 @@ test('arraySplitter: mutated and split arrays have the outcome of JSON.parse', a
         text = text.slice(0, at) + change.insert + text.slice(at + change.remove);
       }
       const reference = expected(text);
-      return (await outcome([text])) === reference && (await outcome(split(text, size))) === reference;
+      return (await outcome([text])) === reference && (await outcome(chunksOf(text, size))) === reference;
     },
     {numRuns: 1000}
   );
