@@ -177,23 +177,15 @@ class FlexAssembler {
   }
 
   _pushState() {
+    if (this.isArray) ++this.arrayIndex; // before it is saved: endObject() restores the index of this item
     this.objectStack.push({container: this.current, rule: this.rule, isArray: this.isArray, arrayIndex: this.arrayIndex});
-    if (this.isArray) {
-      ++this.arrayIndex;
-      this.keyStack.push(this.arrayIndex);
-    } else {
-      this.keyStack.push(this.key);
-    }
+    this.keyStack.push(this.isArray ? this.arrayIndex : this.key);
   }
 
   _pushStateWithRules() {
+    if (this.isArray) ++this.arrayIndex; // before it is saved: endObject() restores the index of this item
     this.objectStack.push({container: this.current, rule: this.rule, isArray: this.isArray, arrayIndex: this.arrayIndex});
-    if (this.isArray) {
-      ++this.arrayIndex;
-      this.keyStack.push(this.arrayIndex);
-    } else {
-      this.keyStack.push(this.key);
-    }
+    this.keyStack.push(this.isArray ? this.arrayIndex : this.key);
     // every container, not only those with rules of its kind: path state spans both kinds
     if (this.keyStack.length > this.maxDepth) throw new RangeError(`flexAssembler: JSON nesting depth exceeds maxDepth (${this.maxDepth})`);
   }
