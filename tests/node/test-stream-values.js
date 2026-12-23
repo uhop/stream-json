@@ -151,3 +151,19 @@ test.asPromise('parser: stream values - filter include undecided', (t, resolve, 
 
   readString(input.map(value => JSON.stringify(value)).join(' ')).pipe(stream);
 });
+
+test.asPromise('parser: stream values - filter checks the value after an accepted one', (t, resolve, reject) => {
+  const pipeline = chain([readString('5 1 1 5 {"a": 1} 5'), streamValues.withParser({objectFilter: asm => asm.current === 5})]),
+    result = [];
+
+  pipeline.on('data', item => result.push(item));
+  pipeline.on('error', reject);
+  pipeline.on('end', () => {
+    t.deepEqual(result, [
+      {key: 0, value: 5},
+      {key: 3, value: 5},
+      {key: 5, value: 5}
+    ]);
+    resolve();
+  });
+});

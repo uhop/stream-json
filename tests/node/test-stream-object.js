@@ -205,3 +205,22 @@ test.asPromise('parser: stream object - replacer and reviver', (t, resolve, reje
 
   readString(json).pipe(stream);
 });
+
+test.asPromise('parser: stream object - filter accepts a property by its key', (t, resolve, reject) => {
+  const input = {a: 1, b: 2, c: {d: 3}, e: {a: 4}, f: 5},
+    pipeline = chain([
+      readString(JSON.stringify(input)),
+      streamObject.withParser({objectFilter: asm => asm.depth === 1 && (asm.key === 'a' || asm.key === 'c')})
+    ]),
+    result = [];
+
+  pipeline.on('data', item => result.push(item));
+  pipeline.on('error', reject);
+  pipeline.on('end', () => {
+    t.deepEqual(result, [
+      {key: 'a', value: 1},
+      {key: 'c', value: {d: 3}}
+    ]);
+    resolve();
+  });
+});
