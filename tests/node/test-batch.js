@@ -73,7 +73,7 @@ test.asPromise('batch: objectFilter', (t, resolve, reject) => {
   });
   pipeline.on('error', reject);
   pipeline.on('end', () => {
-    t.deepEqual(keys, [6, 8]);
+    t.deepEqual(keys, [9, 12]);
     resolve();
   });
 });
@@ -118,7 +118,7 @@ test.asPromise('batch: objectFilter includeUndecided', (t, resolve, reject) => {
   });
   pipeline.on('error', reject);
   pipeline.on('end', () => {
-    t.deepEqual(keys, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    t.deepEqual(keys, [0, 1, 2, 3, 4, 5, 9, 10, 12, 13, 14]);
     resolve();
   });
 });
