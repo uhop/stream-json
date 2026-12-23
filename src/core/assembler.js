@@ -181,7 +181,9 @@ class Assembler {
       }
     } else {
       value = this.reviver.call(this.current, this.key, value);
-      if (value !== undefined) {
+      if (value === undefined) {
+        delete this.current[this.key]; // an earlier value of a repeated key
+      } else {
         if (this.key === '__proto__') {
           Object.defineProperty(this.current, this.key, {value, writable: true, enumerable: true, configurable: true});
         } else {

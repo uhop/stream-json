@@ -22,7 +22,8 @@ const streamObject = options => {
         key = null;
         return none;
       }
-      const result = {key, value: asm.current[key]};
+      // a reviver can remove the property: never read an inherited one instead
+      const result = {key, value: Object.hasOwn(/** @type {object} */ (asm.current), key) ? asm.current[key] : undefined};
       asm.current = {};
       key = null;
       return result;
