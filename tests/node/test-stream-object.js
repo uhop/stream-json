@@ -179,6 +179,24 @@ test.asPromise('parser: stream object - filter include undecided', (t, resolve, 
   readString(JSON.stringify(input)).pipe(stream);
 });
 
+test.asPromise('parser: stream object - reviver removes a property with an inherited name', (t, resolve, reject) => {
+  const reviver = (_key, value) => (value === 1 ? undefined : value),
+    pipeline = chain([readString('{"constructor": 1, "__proto__": 1, "a": 1, "toString": 2}'), streamObject.withParser({reviver})]),
+    result = [];
+
+  pipeline.on('data', item => result.push(item));
+  pipeline.on('error', reject);
+  pipeline.on('end', () => {
+    t.deepEqual(result, [
+      {key: 'constructor', value: undefined},
+      {key: '__proto__', value: undefined},
+      {key: 'a', value: undefined},
+      {key: 'toString', value: 2}
+    ]);
+    resolve();
+  });
+});
+
 test.asPromise('parser: stream object - replacer and reviver', (t, resolve, reject) => {
   const reviver = (k, v) => {
     if (/Date$/.test(k) && typeof v == 'string') return new Date(Date.parse(v));

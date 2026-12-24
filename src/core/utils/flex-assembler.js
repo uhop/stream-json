@@ -275,6 +275,7 @@ class FlexAssembler {
       if (this.reviver) {
         value = this.reviver.call(this.current, this.key, value);
         if (value === undefined) {
+          if (!this.rule) delete this.current[this.key]; // an earlier value of a repeated key
           this.key = null;
           return;
         }

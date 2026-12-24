@@ -3,9 +3,12 @@ import zlib from 'node:zlib';
 
 import test from 'tape-six';
 import chain from 'stream-chain';
+import {getManyValues} from 'stream-chain/core';
 
 import parserStream, {parser} from '../../src/index.js';
+import {jsonParser} from '../../src/parser.js';
 import Assembler, {assembler} from '../../src/assembler.js';
+import {flexAssembler} from '../../src/utils/flex-assembler.js';
 
 import {readString} from '../helpers.js';
 
@@ -226,6 +229,19 @@ test.asPromise('assembler: reviver this binding for root primitive', (t, resolve
   p.on('error', reject);
 
   readString(json).pipe(p);
+});
+
+test('assembler: reviver removes a repeated key, like JSON.parse', t => {
+  const reviver = (_key, value) => (value === 2 ? undefined : value);
+  for (const json of ['{"a": 1, "a": 2}', '{"a": 2, "a": 1}', '{"a": {"b": 1, "b": 2}, "c": 3}', '{"__proto__": 1, "__proto__": 2}']) {
+    for (const make of [assembler, flexAssembler]) {
+      const asm = make({reviver}),
+        tokens = jsonParser({streamValues: false})(json);
+      for (const token of getManyValues(tokens)) asm.consume(token);
+      t.deepEqual(asm.current, JSON.parse(json, reviver), json);
+      t.deepEqual(Object.keys(asm.current), Object.keys(JSON.parse(json, reviver)), json);
+    }
+  }
 });
 
 test.asPromise('assembler: numberAsString', (t, resolve, reject) => {
