@@ -224,3 +224,22 @@ test.asPromise('parser: stream object - filter accepts a property by its key', (
     resolve();
   });
 });
+
+const secrets = {a: 1, secret: 2, b: {secret: 3}, c: [4]};
+const deepSecrets = {a: 1, secret: {a: {b: 5}, c: [6]}, b: {secret: 3}, c: [4]};
+const isSecret = asm => asm.depth === 1 && asm.key === 'secret';
+const openItems = [
+  {key: 'a', value: 1},
+  {key: 'b', value: {secret: 3}},
+  {key: 'c', value: [4]}
+];
+
+test('parser: stream object - filter rejects a property by its key', async t => {
+  for (const input of [secrets, deepSecrets]) {
+    for (const options of [{objectFilter: asm => !isSecret(asm)}, {objectFilter: asm => (isSecret(asm) ? false : undefined), includeUndecided: true}]) {
+      const result = [];
+      for await (const item of chain([readString(JSON.stringify(input)), streamObject.withParser(options)])) result.push(item);
+      t.deepEqual(result, openItems);
+    }
+  }
+});

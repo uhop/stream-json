@@ -199,3 +199,20 @@ test.asPromise('parser (web): stream object - replacer and reviver', async (t, r
     reject(e);
   }
 });
+
+const secrets = {a: 1, secret: 2, b: {secret: 3}, c: [4]};
+const deepSecrets = {a: 1, secret: {a: {b: 5}, c: [6]}, b: {secret: 3}, c: [4]};
+const isSecret = asm => asm.depth === 1 && asm.key === 'secret';
+const openItems = [
+  {key: 'a', value: 1},
+  {key: 'b', value: {secret: 3}},
+  {key: 'c', value: [4]}
+];
+
+test('parser (web): stream object - filter rejects a property by its key', async t => {
+  for (const input of [secrets, deepSecrets]) {
+    for (const options of [{objectFilter: asm => !isSecret(asm)}, {objectFilter: asm => (isSecret(asm) ? false : undefined), includeUndecided: true}]) {
+      t.deepEqual(await drain(chain([readWebString(JSON.stringify(input)), streamObject.withParser(options)])), openItems);
+    }
+  }
+});

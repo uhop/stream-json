@@ -20,6 +20,10 @@ import {stringer as jsoncStringer} from '../../src/jsonc/stringer.js';
 import {ignore} from '../../src/filters/ignore.js';
 import {replace} from '../../src/filters/replace.js';
 import {filter} from '../../src/filters/filter.js';
+import {streamArray} from '../../src/streamers/stream-array.js';
+import {streamBase} from '../../src/streamers/stream-base.js';
+import {streamObject} from '../../src/streamers/stream-object.js';
+import {streamValues} from '../../src/streamers/stream-values.js';
 import {verifier, jsonVerifier} from '../../src/utils/verifier.js';
 import {verifier as jsoncVerifier, jsoncVerifier as rawJsoncVerifier} from '../../src/jsonc/verifier.js';
 
@@ -687,5 +691,90 @@ test('filters: the edited stream is the expected document', async t => {
     },
     {numRuns: 500},
     'repeated keys and once, at every split'
+  );
+});
+
+// the items of the arrays in a top-level object, with the property that holds them
+const streamItems = streamBase({
+  level: 2,
+  first(token) {
+    if (token.name !== 'startObject') throw new Error('Top-level value should be an object.');
+  },
+  push(asm, discard) {
+    if (!Array.isArray(asm.current) || !asm.current.length) return none;
+    const value = asm.current.pop();
+    return discard ? none : {key: asm.path[0], value};
+  }
+});
+
+// above the level of streamItems only the key counts: the rest holds what came before
+const viewOf = asm => JSON.stringify(asm.depth === 1 && asm.key !== null ? [asm.key] : [asm.depth, asm.key, asm.current]);
+
+// the first answer that is not undefined decides, for the whole item
+const firstAnswer = (opening, tokens, decide) => {
+  const asm = new Assembler();
+  for (const token of opening) asm.consume(token);
+  for (const token of tokens) {
+    const answer = decide(viewOf(asm.consume(token)));
+    if (answer !== undefined) return answer;
+  }
+  return undefined;
+};
+
+// from the text, so a repeated key stays; the space ends a number
+const packedTokens = node => {
+  const tokens = jsonParser({streamValues: false})(textOf(node) + ' ');
+  return isMany(tokens) ? getManyValues(tokens) : [tokens];
+};
+const startObject = {name: 'startObject'},
+  startArray = {name: 'startArray'};
+const keyToken = value => ({name: 'keyValue', value});
+
+const itemOf = ([key, node]) => ({key, value: JSON.parse(textOf(node))});
+
+// how each streamer reads a document's values: its input, and the tokens before an item that the filter doesn't judge and does
+const streamers = {
+  streamObject: {streamer: streamObject, input: textOf, opening: [startObject], prefix: key => [keyToken(key)]},
+  streamArray: {
+    streamer: streamArray,
+    input: ({entries}) => textOf({items: entries.map(([, node]) => node)}),
+    opening: [startArray],
+    prefix: () => []
+  },
+  streamValues: {streamer: streamValues, input: ({entries}) => entries.map(([, node]) => textOf(node)).join(' '), opening: [], prefix: () => []}
+};
+
+test('streamers: true accepts, false rejects, and undefined asks again', async t => {
+  const answers = () => fc.func(fc.constantFrom(true, false, undefined, undefined, undefined));
+  for (const [name, {streamer, input, opening, prefix}] of Object.entries(streamers)) {
+    await t.prop(
+      [documents(), answers(), fc.boolean(), offsets()],
+      async (root, decide, includeUndecided, cuts) => {
+        const expected = root.entries
+          .map(([key, node], i) => [name === 'streamObject' ? key : i, node])
+          .filter(([key, node]) => firstAnswer(opening, [...prefix(key), ...packedTokens(node)], decide) ?? includeUndecided)
+          .map(itemOf);
+        const stage = streamer({objectFilter: asm => decide(viewOf(asm)), includeUndecided});
+        return same(await outputOf(splitAt(input(root), cuts), [parser({jsonStreaming: true}), stage]), expected);
+      },
+      {numRuns: 300},
+      name
+    );
+  }
+
+  await t.prop(
+    [documents(), answers(), fc.boolean(), offsets()],
+    async (root, decide, includeUndecided, cuts) => {
+      const expected = root.entries.flatMap(([key, node]) => {
+        const answer = firstAnswer([startObject], [keyToken(key)], decide);
+        return (node?.items ?? [])
+          .filter(item => answer ?? firstAnswer([startObject, keyToken(key), startArray], packedTokens(item), decide) ?? includeUndecided)
+          .map(item => itemOf([key, item]));
+      });
+      const stage = streamItems({objectFilter: asm => decide(viewOf(asm)), includeUndecided});
+      return same(await outputOf(splitAt(textOf(root), cuts), [parser(), stage]), expected);
+    },
+    {numRuns: 300},
+    'a custom streamer at level 2'
   );
 });

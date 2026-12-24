@@ -67,6 +67,7 @@ const streamBase =
     }
 
     // object filter + a possible first check
+    let end = level; // the depth where the last decision stops
     return chunk => {
       switch (state) {
         case 'first':
@@ -77,29 +78,53 @@ const streamBase =
         case 'check':
           if (asm[chunk.name]) {
             asm[chunk.name](chunk.value);
-            const result = objectFilter(asm);
+            const result = objectFilter(asm),
+              depth = asm.depth;
+            // a decision covers a whole item, or a key's whole value; one between items is ignored
             if (result) {
-              // at the level a decision covers one whole item, except that a key's covers its value
-              if (asm.depth !== level || chunk.name === 'keyValue') state = 'accept';
-              if (asm.depth === level) return push(asm);
+              if (depth > level || chunk.name === 'keyValue') {
+                state = 'accept';
+                end = depth < level ? depth : level;
+              }
+              if (depth === level) return push(asm);
             } else if (result === false) {
-              if (asm.depth === level) return push(asm, true);
-              state = 'reject';
-              savedAsm = asm;
-              asm = new Counter(savedAsm.depth);
-              savedAsm.dropToLevel(level);
+              if (depth > level) {
+                state = 'reject';
+                end = level;
+                savedAsm = asm;
+                asm = new Counter(depth);
+                savedAsm.dropToLevel(level);
+              } else if (chunk.name === 'keyValue') {
+                state = 'rejectValue';
+                end = depth;
+                if (depth === level) return push(asm);
+              } else {
+                if (depth === level) return push(asm, true);
+              }
             } else {
-              if (asm.depth === level) return push(asm, !includeUndecided);
+              if (depth === level) return push(asm, !includeUndecided);
             }
           }
           break;
         case 'accept':
           if (asm[chunk.name]) {
             asm[chunk.name](chunk.value);
-            if (asm.depth === level) {
-              state = 'check';
-              return push(asm);
+            const depth = asm.depth;
+            if (depth > level) break; // inside an item
+            if (depth === end) state = 'check';
+            if (depth === level) return push(asm);
+          }
+          break;
+        case 'rejectValue': // the value of a rejected key
+          if (asm[chunk.name]) {
+            if (chunk.name === 'startObject' || chunk.name === 'startArray') {
+              state = 'reject';
+              savedAsm = asm;
+              asm = new Counter(level + 1);
+              break;
             }
+            state = 'check';
+            if (end === level) return push(asm, true);
           }
           break;
         case 'reject':
@@ -109,6 +134,7 @@ const streamBase =
               state = 'check';
               asm = savedAsm;
               savedAsm = null;
+              if (end < level) break;
               // the rejected value was not assembled: streamArray counts the items it finds
               if (Array.isArray(asm.current)) asm.current.push(null);
               return push(asm, true);

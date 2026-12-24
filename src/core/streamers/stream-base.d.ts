@@ -32,6 +32,8 @@ declare namespace streamBase {
      * - Return `true` to accept (stop checking, finish assembly).
      * - Return `false` to reject (discard and skip).
      * - Return `undefined` to defer the decision to the next token.
+     *
+     * An answer on a property's key, in `streamObject`, covers the whole property.
      */
     objectFilter?: (asm: Assembler) => boolean | null | undefined;
     /** Include objects for which `objectFilter` never made a decision. Default: `false`. */

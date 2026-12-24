@@ -531,7 +531,7 @@ The differ honors `streamKeys`, `streamValues`, and `pathSeparator` from the fil
 All streamers are built on `streamBase` and produce `{key, value}` objects. They read only packed tokens (`keyValue`, `stringValue`, `numberValue`) — the parser's default. Each is generic in the assembled value type — `streamArray<T>()`, `streamValues<T>()`, `streamObject<T>()` (and their `.withParser<T>()`) carry `T` through to the item's `value` field; the default is `unknown`. The item shape is the exported `KeyedValue<K, T>` type (`stream-json/streamers/stream-base.js`): `K` is `string` for `streamObject` (the property name) and `number` for `streamArray` (the array index) and `streamValues` (a sequential counter); `StreamArrayItem<T>` / `StreamObjectItem<T>` / `StreamValuesItem<T>` are aliases of it.
 
 Common option:
-- `objectFilter` (function) `(asm) => boolean|null` — called during assembly. Return `true` to accept, `false` to reject (abandon assembly), `null`/`undefined` for undecided.
+- `objectFilter` (function) `(asm) => boolean|null` — called during assembly. Return `true` to accept, `false` to reject (abandon assembly), `null`/`undefined` for undecided. In `streamObject` it is called on a property's key first (`asm.key`), and an answer on a key covers the whole property.
 - `includeUndecided` (boolean) — if true, include objects where `objectFilter` returned `null`.
 - `reviver` (function) — passed to the internal Assembler.
 - `numberAsString` (boolean) — passed to the internal Assembler.
