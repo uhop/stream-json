@@ -287,7 +287,7 @@ Browser-safe Web-only entry: `stream-json/web/disassembler.js` (no Node-stream i
 Options: same as Parser (`packKeys`, `packStrings`, `packNumbers`, `streamKeys`, `streamStrings`, `streamNumbers`, `packValues`, `streamValues`). Also:
 - `replacer` (function or array) — like `JSON.stringify` replacer.
 
-Value handling follows `JSON.stringify`: `toJSON()` is honored; functions, symbols, and `undefined` are skipped in objects and become `null` in arrays; `NaN` and `±Infinity` become `null`. Exception: `bigint` is emitted as number tokens with all digits intact (JSON has no magnitude limit) instead of throwing.
+Value handling follows `JSON.stringify`: `toJSON()` is honored; functions, symbols, and `undefined` are skipped in objects and become `null` in arrays; `NaN` and `±Infinity` become `null`. Exceptions: `bigint` is emitted as number tokens with all digits intact (JSON has no magnitude limit) instead of throwing, and a boxed primitive (`new Number(1)`) stays an object — unwrap it with a function `replacer` that returns `value.valueOf()`.
 
 ```js
 import {disassembler} from 'stream-json/disassembler.js';
