@@ -140,6 +140,21 @@ test.asPromise('parser: stream array - filter include undecided', (t, resolve, r
   readString(JSON.stringify(input)).pipe(stream);
 });
 
+test.asPromise('parser: stream array - filter checks the item after an accepted one', (t, resolve, reject) => {
+  const pipeline = chain([
+      readString('[5, 1, 1, 5, {"a": 1}, 5]'),
+      streamArray.withParser({objectFilter: ({depth, current}) => depth === 1 && current[0] === 5})
+    ]),
+    result = [];
+
+  pipeline.on('data', item => result.push(item.value));
+  pipeline.on('error', reject);
+  pipeline.on('end', () => {
+    t.deepEqual(result, [5, 5, 5]);
+    resolve();
+  });
+});
+
 test.asPromise('parser: stream array - replacer and reviver', (t, resolve, reject) => {
   const reviver = (k, v) => {
     if (/Date$/.test(k) && typeof v == 'string') return new Date(Date.parse(v));

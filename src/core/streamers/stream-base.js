@@ -79,7 +79,8 @@ const streamBase =
             asm[chunk.name](chunk.value);
             const result = objectFilter(asm);
             if (result) {
-              state = 'accept';
+              // at the level a decision covers one whole item, except that a key's covers its value
+              if (asm.depth !== level || chunk.name === 'keyValue') state = 'accept';
               if (asm.depth === level) return push(asm);
             } else if (result === false) {
               if (asm.depth === level) return push(asm, true);
