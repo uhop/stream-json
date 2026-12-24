@@ -526,3 +526,22 @@ test.asPromise('flexAssembler (web): maxDepth applies only when rules are config
     reject(e);
   }
 });
+
+test('flexAssembler (web): a reviver leaves an empty slot in an array, like JSON.parse', async t => {
+  const reviver = (_key, value) => (value === 4 || value?.drop ? undefined : value);
+  for (const text of ['[4, 5, 6]', '[5, 4, 6]', '[5, 6, 4]', '[4]', '[{"drop": 1}, {"list": [4, 7]}, [4]]']) {
+    const actual = await assembleText(text, {reviver}),
+      expected = JSON.parse(text, reviver);
+    t.deepEqual(actual, expected, text);
+    t.equal(actual.length, expected.length, text);
+    t.deepEqual(Object.keys(actual), Object.keys(expected), text);
+  }
+});
+
+test('flexAssembler (web): a reviver keeps an item out of a custom array container', async t => {
+  const result = await assembleText('[4, 5, 6]', {
+    arrayRules: [{filter: () => true, create: () => new Set(), add: (set, value) => set.add(value)}],
+    reviver: (_key, value) => (value === 4 ? undefined : value)
+  });
+  t.deepEqual([...result], [5, 6]);
+});

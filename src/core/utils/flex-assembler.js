@@ -256,7 +256,10 @@ class FlexAssembler {
     if (this.isArray) {
       if (this.reviver) {
         value = this.reviver.call(this.current, String(this.arrayIndex), value);
-        if (value === undefined) return;
+        if (value === undefined) {
+          if (!this.rule) ++this.current.length; // an empty slot, like JSON.parse
+          return;
+        }
       }
       if (this.rule) {
         this.rule.add(this.current, value);
