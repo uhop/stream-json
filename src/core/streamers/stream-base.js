@@ -109,6 +109,8 @@ const streamBase =
               state = 'check';
               asm = savedAsm;
               savedAsm = null;
+              // the rejected value was not assembled: streamArray counts the items it finds
+              if (Array.isArray(asm.current)) asm.current.push(null);
               return push(asm, true);
             }
           }

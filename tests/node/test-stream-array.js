@@ -87,6 +87,26 @@ test.asPromise('parser: stream - array filter', (t, resolve, reject) => {
   readString(JSON.stringify(input)).pipe(stream);
 });
 
+test.asPromise('parser: stream array - filter keeps the indices after a rejected object', (t, resolve, reject) => {
+  const input = [{a: 1, ok: true}, {a: 2, ok: false, b: [{}]}, [], {a: 3, ok: true}, 4, {ok: false}, {ok: true}],
+    objectFilter = asm => {
+      if (Array.isArray(asm.current)) return asm.depth > 1 ? false : undefined;
+      return asm.current.ok;
+    },
+    pipeline = chain([readString(JSON.stringify(input)), streamArray.withParser({objectFilter})]),
+    result = [];
+
+  pipeline.on('data', item => result.push(item));
+  pipeline.on('error', reject);
+  pipeline.on('end', () => {
+    t.deepEqual(
+      result,
+      [0, 3, 6].map(key => ({key, value: input[key]}))
+    );
+    resolve();
+  });
+});
+
 test.asPromise('parser: stream array - filter include undecided', (t, resolve, reject) => {
   const f = assembler => {
     if (assembler.depth == 2 && assembler.key === null) {

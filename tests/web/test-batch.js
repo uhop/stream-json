@@ -80,7 +80,7 @@ test.asPromise('batch (web): objectFilter', async (t, resolve, reject) => {
     for await (const b of pipeline.readable) {
       b.forEach(object => keys.push(object.key));
     }
-    t.deepEqual(keys, [6, 8]);
+    t.deepEqual(keys, [9, 12]);
     resolve();
   } catch (e) {
     reject(e);
@@ -125,7 +125,7 @@ test.asPromise('batch (web): objectFilter includeUndecided', async (t, resolve, 
     for await (const b of pipeline.readable) {
       b.forEach(object => keys.push(object.key));
     }
-    t.deepEqual(keys, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    t.deepEqual(keys, [0, 1, 2, 3, 4, 5, 9, 10, 12, 13, 14]);
     resolve();
   } catch (e) {
     reject(e);
