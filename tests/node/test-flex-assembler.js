@@ -2,6 +2,7 @@ import test from 'tape-six';
 import chain from 'stream-chain';
 
 import parserStream, {parser} from '../../src/index.js';
+import {disassembler} from '../../src/disassembler.js';
 import FlexAssembler, {flexAssembler} from '../../src/utils/flex-assembler.js';
 
 import {readString} from '../helpers.js';
@@ -177,6 +178,49 @@ test.asPromise('flexAssembler: reviver undefined skips add', (t, resolve, reject
   p.on('error', reject);
 
   readString(json).pipe(p);
+});
+
+const assemble = (value, options) => {
+  const asm = flexAssembler(options);
+  for (const token of disassembler()(value)) asm.consume(token);
+  return asm.current;
+};
+
+test('flexAssembler: containers in an array have their own index in the path', t => {
+  const input = [{a: 1}, [2], 3, {b: [[4], {c: 5}]}],
+    expected = ['', '0', '1', '3', '3.b', '3.b.0', '3.b.1'];
+
+  const paths = [],
+    filter = path => {
+      paths.push(path.join('.'));
+      return false;
+    };
+  const rules = [{filter, create: () => null, add() {}}];
+  t.deepEqual(assemble(input, {objectRules: rules, arrayRules: rules}), input);
+  t.deepEqual(paths, expected, 'predicate');
+
+  const rule = {create: () => new Set(), add: (set, value) => set.add(value)};
+  for (const filter of ['1', /^1$/]) {
+    const result = assemble([[1], [2], [3]], {arrayRules: [{filter, ...rule}]});
+    t.deepEqual(
+      result.map(item => item instanceof Set),
+      [false, true, false],
+      typeof filter == 'string' ? 'string' : 'RegExp'
+    );
+  }
+});
+
+test('flexAssembler: a reviver receives the index of every array item', t => {
+  const input = [[1, [2]], {a: 3}, 4, [5]],
+    collect = keys => (key, value) => {
+      keys.push(key);
+      return value;
+    };
+  const keys = [],
+    expected = [];
+  t.deepEqual(assemble(input, {reviver: collect(keys)}), input);
+  JSON.parse(JSON.stringify(input), collect(expected));
+  t.deepEqual(keys, expected);
 });
 
 test.asPromise('flexAssembler: string filter', (t, resolve, reject) => {
