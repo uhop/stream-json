@@ -1,6 +1,6 @@
 import test from 'tape-six';
 import {open, mkdtemp, readFile, rm} from 'node:fs/promises';
-import {tmpdir} from 'node:os';
+import {devNull, tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pipeline, Readable} from 'node:stream';
 
@@ -13,7 +13,7 @@ import disassembler from '../../src/core/disassembler.js';
 // FileHandle's write lives on the prototype, so a patch there sees the handle a sink
 // opens; close is an own property, so it is wrapped on that handle to signal the release.
 const watchHandle = async () => {
-  const probe = await open('/dev/null', 'w');
+  const probe = await open(devNull, 'w');
   const proto = Object.getPrototypeOf(probe);
   await probe.close();
   const write = proto.write;
