@@ -4,7 +4,7 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 import test from 'tape-six';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import 'tape-six-fast-check';
 import chain from 'stream-chain';
 import asyncBlockReader from 'stream-chain/utils/asyncBlockReader.js';

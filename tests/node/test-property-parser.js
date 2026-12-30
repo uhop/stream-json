@@ -4,7 +4,7 @@
 // this class), and the parser/assembler and disassembler/stringer pairs must
 // round-trip against JSON.parse / JSON.stringify.
 import test from 'tape-six';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import 'tape-six-fast-check';
 import chain from 'stream-chain';
 import {getManyValues, isMany, none} from 'stream-chain/core';

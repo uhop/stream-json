@@ -4,7 +4,7 @@
 // end to end through pick and FlexAssembler, with separators and partial
 // separators inside keys and filters.
 import test from 'tape-six';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import 'tape-six-fast-check';
 import chain from 'stream-chain';
 import {none, isMany, getManyValues} from 'stream-chain/core';
