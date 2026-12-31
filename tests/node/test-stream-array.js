@@ -175,6 +175,55 @@ test.asPromise('parser: stream array - filter checks the item after an accepted 
   });
 });
 
+test.asPromise('parser: stream array - reviver gets the item index', (t, resolve, reject) => {
+  const json = '[10, {"a": [1, 2]}, [7, 8], 20]',
+    expected = [],
+    keys = [],
+    values = [];
+  const spy = list => (k, v) => {
+    list.push(k);
+    return v;
+  };
+  JSON.parse(json, spy(expected));
+
+  const stream = streamArray.withParserAsStream({reviver: spy(keys)});
+
+  stream.on('data', item => values.push(item));
+  stream.on('error', reject);
+  stream.on('end', () => {
+    t.deepEqual(keys, expected);
+    t.deepEqual(
+      values,
+      JSON.parse(json).map((value, key) => ({key, value}))
+    );
+    resolve();
+  });
+
+  readString(json).pipe(stream);
+});
+
+test.asPromise('parser: stream array - reviver gets the item index after rejected items', (t, resolve, reject) => {
+  const keys = [];
+  const stream = streamArray.withParserAsStream({
+    objectFilter: asm => asm.current.keep,
+    reviver(k, v) {
+      if (typeof v == 'object') keys.push(k);
+      return v;
+    }
+  });
+  const result = [];
+
+  stream.on('data', item => result.push(item));
+  stream.on('error', reject);
+  stream.on('end', () => {
+    t.deepEqual(result, [{key: 1, value: {keep: true}}]);
+    t.deepEqual(keys, ['1', '']);
+    resolve();
+  });
+
+  readString('[{"keep": false}, {"keep": true}]').pipe(stream);
+});
+
 test.asPromise('parser: stream array - replacer and reviver', (t, resolve, reject) => {
   const reviver = (k, v) => {
     if (/Date$/.test(k) && typeof v == 'string') return new Date(Date.parse(v));

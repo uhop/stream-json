@@ -137,6 +137,21 @@ test.asPromise('parser (web): stream array - filter include undecided', async (t
   }
 });
 
+test.asPromise('parser (web): stream array - reviver gets the item index', async (t, resolve, reject) => {
+  try {
+    const keys = [];
+    const reviver = (k, v) => {
+      keys.push(k);
+      return v;
+    };
+    await drain(chain([readWebString('[10, [7, 8], 20]'), streamArray.withParser({reviver})]));
+    t.deepEqual(keys, ['0', '0', '1', '1', '2', '']);
+    resolve();
+  } catch (e) {
+    reject(e);
+  }
+});
+
 test.asPromise('parser (web): stream array - replacer and reviver', async (t, resolve, reject) => {
   try {
     const reviver = (k, v) => {
