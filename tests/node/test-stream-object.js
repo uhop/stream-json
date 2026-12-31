@@ -35,7 +35,7 @@ test.asPromise('parser: stream object - fail', (t, resolve, reject) => {
 
   stream.on('data', value => t.fail("We shouldn't be here."));
   stream.on('error', err => {
-    t.ok(err);
+    t.ok(err instanceof SyntaxError);
     resolve();
   });
   stream.on('end', value => {

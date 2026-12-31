@@ -701,7 +701,7 @@ test('filters: the edited stream is the expected document', async t => {
 const streamItems = streamBase({
   level: 2,
   first(token) {
-    if (token.name !== 'startObject') throw new Error('Top-level value should be an object.');
+    if (token.name !== 'startObject') throw new SyntaxError('Top-level value should be an object.');
   },
   push(asm, discard) {
     if (!Array.isArray(asm.current) || !asm.current.length) return none;

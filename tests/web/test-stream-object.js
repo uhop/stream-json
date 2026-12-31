@@ -42,7 +42,7 @@ test.asPromise('parser (web): stream object - fail', async (t, resolve, reject) 
       t.fail("We shouldn't be here.");
       return reject();
     } catch (e) {
-      t.ok(e);
+      t.ok(e instanceof SyntaxError);
       resolve();
     }
   } catch (e) {

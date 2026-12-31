@@ -23,7 +23,7 @@ test.asPromise('parser: stream array - fail', (t, resolve, reject) => {
 
   stream.on('data', value => t.fail("We shouldn't be here."));
   stream.on('error', e => {
-    t.ok(e);
+    t.ok(e instanceof SyntaxError);
     resolve();
   });
   stream.on('end', value => {

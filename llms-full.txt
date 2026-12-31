@@ -564,7 +564,7 @@ const pipeline = streamValues.withParser();
 
 ### streamArray(options)
 
-Streams elements of a single top-level JSON array. Each output is `{key: number, value: unknown}`.
+Streams elements of a single top-level JSON array. Each output is `{key: number, value: unknown}`. Any other top-level value throws a `SyntaxError`.
 
 ```js
 import {streamArray} from 'stream-json/streamers/stream-array.js';
@@ -587,7 +587,7 @@ const pipeline = streamArray.withParser();
 
 ### streamObject(options)
 
-Streams top-level properties of a single JSON object. Each output is `{key: string, value: unknown}`.
+Streams top-level properties of a single JSON object. Each output is `{key: string, value: unknown}`. Any other top-level value throws a `SyntaxError`.
 
 ```js
 import {streamObject} from 'stream-json/streamers/stream-object.js';

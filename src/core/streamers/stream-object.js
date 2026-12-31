@@ -9,7 +9,7 @@ const streamObject = options => {
     level: 1,
 
     first(chunk) {
-      if (chunk.name !== 'startObject') throw new Error('Top-level object should be an object.');
+      if (chunk.name !== 'startObject') throw new SyntaxError('Top-level object should be an object.');
     },
 
     push(asm, discard) {
