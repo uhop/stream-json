@@ -33,6 +33,7 @@ const filterBase =
       specialAction = 'accept',
       defaultAction = 'ignore',
       nonCheckableAction = 'process-key',
+      flushOnRootEnd = false,
       transition
     } = {}
   ) =>
@@ -271,6 +272,7 @@ const filterBase =
         case 'endObject':
         case 'endArray':
           stack.pop();
+          if (flushOnRootEnd && !stack.length && transition) return callTransition(null, 'flush');
           break;
       }
 
