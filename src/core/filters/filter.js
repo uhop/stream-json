@@ -6,6 +6,8 @@ const filter = options => {
     stackDiffer = makeStackDiffer();
   return filterBase({
     specialAction,
+    // An unmatched root has no opening transition to close parents left over from the previous document.
+    flushOnRootEnd: true,
     transition(stack, chunk, action, options, keyLevel) {
       // an accepted object/array passes through whole, its end token included: do not track it as open
       return stackDiffer(stack, action === 'accept' ? null : chunk, options, keyLevel);

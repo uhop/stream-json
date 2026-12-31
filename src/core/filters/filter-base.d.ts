@@ -65,6 +65,8 @@ declare namespace filterBase {
     defaultAction?: string;
     /** Action when the path cannot be checked (no packed key yet). */
     nonCheckableAction?: string;
+    /** Flush the transition when leaving a tracked top-level container to close reconstructed parents. */
+    flushOnRootEnd?: boolean;
     /**
      * Custom transition function called on each token to produce output.
      * `keyLevel` is the shallowest stack level whose key arrived since the

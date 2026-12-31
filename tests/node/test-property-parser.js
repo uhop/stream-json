@@ -697,6 +697,22 @@ test('filters: the edited stream is the expected document', async t => {
   );
 });
 
+test('filter: matches in separate top-level values keep their own parents', async t => {
+  await t.prop(
+    [fc.array(keyed, {minLength: 2, maxLength: 5}), fc.boolean(), fc.boolean(), offsets()],
+    async (values, arrays, acceptObjects, cuts) => {
+      const input = values.map(value => JSON.stringify(arrays ? [value, 0] : {a: value, b: 0})).join('\n');
+      const output = await outputOf(splitAt(input, cuts), [parser({jsonStreaming: true}), filter({filter: arrays ? '0' : 'a', acceptObjects}), streamValues()]);
+      return same(
+        output,
+        values.map((value, key) => ({key, value: arrays ? [value] : {a: value}}))
+      );
+    },
+    {numRuns: 100},
+    'one filtered object or array per input value'
+  );
+});
+
 // the items of the arrays in a top-level object, with the property that holds them
 const streamItems = streamBase({
   level: 2,
