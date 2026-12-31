@@ -85,7 +85,7 @@ const jsonVerifier = options => {
   // the last chunk ended with a CR: an LF at the start of the next one belongs to the same line break
   let afterCR = false;
 
-  const makeError = (msg, ErrorClass = Error) => {
+  const makeError = (msg, ErrorClass = SyntaxError) => {
     const error = /** @type {Error & {line: number, pos: number, offset: number}} */ (
       new ErrorClass('ERROR at ' + offset + ' (' + line + ', ' + pos + '): ' + msg)
     );

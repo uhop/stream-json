@@ -207,7 +207,7 @@ const jsoncParser = options => {
         commentStar = c === ASCII_STAR;
         ++q;
       }
-      if (end < 0 && done) throw new Error('Parser cannot parse input: unterminated block comment');
+      if (end < 0 && done) throw new SyntaxError('Parser cannot parse input: unterminated block comment');
     }
     let stop = end < 0 ? q : end;
     // a pair is never cut between two chunks: a trailing high surrogate waits for the next one
@@ -308,7 +308,7 @@ const jsoncParser = options => {
           index = consumeTrivia(tokens, index);
           if (triviaWait) break main; // wait for more input (incomplete comment)
           if (index >= buffer.length) {
-            if (done) throw new Error('Parser has expected a value');
+            if (done) throw new SyntaxError('Parser has expected a value');
             break main; // wait for more input
           }
           cc = buffer.charCodeAt(index);
@@ -397,7 +397,7 @@ const jsoncParser = options => {
             continue main;
           }
           if (cc === ASCII_CLOSE_BRACKET) {
-            if (expect !== 'value1') throw new Error("Parser cannot parse input: unexpected token ']'");
+            if (expect !== 'value1') throw new SyntaxError("Parser cannot parse input: unexpected token ']'");
             if (openNumber) {
               if (streamNumbers) tokens.push(tokenEndNumber);
               openNumber = false;
@@ -452,7 +452,7 @@ const jsoncParser = options => {
             match = patterns.literal.exec(buffer);
             if (!match) {
               if (done || index + MAX_PATTERN_SIZE < buffer.length) {
-                throw new Error('Parser cannot parse input: expected a value');
+                throw new SyntaxError('Parser cannot parse input: expected a value');
               }
               break main; // wait for more input
             }
@@ -463,7 +463,7 @@ const jsoncParser = options => {
             index += value.length;
             continue main;
           }
-          throw new Error('Parser cannot parse input: expected a value');
+          throw new SyntaxError('Parser cannot parse input: expected a value');
         }
         // incremental string body (escapes / long / cross-chunk)
         case 'keyVal':
@@ -471,8 +471,8 @@ const jsoncParser = options => {
           patterns.string.lastIndex = index;
           match = patterns.string.exec(buffer);
           if (!match) {
-            if (index < buffer.length && (done || buffer.length - index >= 6)) throw new Error('Parser cannot parse input: escaped characters');
-            if (done) throw new Error('Parser has expected a string value');
+            if (index < buffer.length && (done || buffer.length - index >= 6)) throw new SyntaxError('Parser cannot parse input: escaped characters');
+            if (done) throw new SyntaxError('Parser has expected a string value');
             break main; // wait for more input
           }
           value = match[0];
@@ -518,7 +518,7 @@ const jsoncParser = options => {
           index = consumeTrivia(tokens, index);
           if (triviaWait) break main; // wait for more input (incomplete comment)
           if (index >= buffer.length) {
-            if (done) throw new Error('Parser cannot parse input: expected an object key');
+            if (done) throw new SyntaxError('Parser cannot parse input: expected an object key');
             break main; // wait for more input
           }
           cc = buffer.charCodeAt(index);
@@ -594,13 +594,13 @@ const jsoncParser = options => {
             ++index;
             continue main;
           }
-          throw new Error('Parser cannot parse input: expected an object key');
+          throw new SyntaxError('Parser cannot parse input: expected an object key');
         }
         case 'colon': {
           index = consumeTrivia(tokens, index);
           if (triviaWait) break main; // wait for more input (incomplete comment)
           if (index >= buffer.length) {
-            if (done) throw new Error("Parser cannot parse input: expected ':'");
+            if (done) throw new SyntaxError("Parser cannot parse input: expected ':'");
             break main; // wait for more input
           }
           cc = buffer.charCodeAt(index);
@@ -609,7 +609,7 @@ const jsoncParser = options => {
             ++index;
             continue main;
           }
-          throw new Error("Parser cannot parse input: expected ':'");
+          throw new SyntaxError("Parser cannot parse input: expected ':'");
         }
         case 'arrayStop':
         case 'objectStop': {
@@ -625,7 +625,7 @@ const jsoncParser = options => {
           index = consumeTrivia(tokens, index);
           if (triviaWait) break main; // wait for more input (incomplete comment)
           if (index >= buffer.length) {
-            if (done) throw new Error("Parser cannot parse input: expected ','");
+            if (done) throw new SyntaxError("Parser cannot parse input: expected ','");
             break main; // wait for more input
           }
           cc = buffer.charCodeAt(index);
@@ -643,7 +643,7 @@ const jsoncParser = options => {
           }
           if (cc === ASCII_CLOSE_BRACE || cc === ASCII_CLOSE_BRACKET) {
             if (cc === ASCII_CLOSE_BRACE ? expect === 'arrayStop' : expect !== 'arrayStop') {
-              throw new Error("Parser cannot parse input: expected '" + (expect === 'arrayStop' ? ']' : '}') + "'");
+              throw new SyntaxError("Parser cannot parse input: expected '" + (expect === 'arrayStop' ? ']' : '}') + "'");
             }
             tokens.push(cc === ASCII_CLOSE_BRACE ? tokenEndObject : tokenEndArray);
             parent = stack.pop();
@@ -651,14 +651,14 @@ const jsoncParser = options => {
             ++index;
             continue main;
           }
-          throw new Error("Parser cannot parse input: expected ','");
+          throw new SyntaxError("Parser cannot parse input: expected ','");
         }
         // number chunks — cross-chunk / fallback
         case 'numberStart': // [0-9]
           patterns.numberStart.lastIndex = index;
           match = patterns.numberStart.exec(buffer);
           if (!match) {
-            if (index < buffer.length || done) throw new Error('Parser cannot parse input: expected a starting digit');
+            if (index < buffer.length || done) throw new SyntaxError('Parser cannot parse input: expected a starting digit');
             break main; // wait for more input
           }
           value = match[0];
@@ -671,7 +671,7 @@ const jsoncParser = options => {
           patterns.numberDigit.lastIndex = index;
           match = patterns.numberDigit.exec(buffer);
           if (!match) {
-            if (index < buffer.length || done) throw new Error('Parser cannot parse input: expected a digit');
+            if (index < buffer.length || done) throw new SyntaxError('Parser cannot parse input: expected a digit');
             break main; // wait for more input
           }
           value = match[0];
@@ -711,7 +711,7 @@ const jsoncParser = options => {
           patterns.numberFracStart.lastIndex = index;
           match = patterns.numberFracStart.exec(buffer);
           if (!match) {
-            if (index < buffer.length || done) throw new Error('Parser cannot parse input: expected a fractional part of a number');
+            if (index < buffer.length || done) throw new SyntaxError('Parser cannot parse input: expected a fractional part of a number');
             break main; // wait for more input
           }
           value = match[0];
@@ -768,7 +768,7 @@ const jsoncParser = options => {
               expect = 'numberExpStart';
               break;
             }
-            if (done) throw new Error('Parser has expected an exponent value of a number');
+            if (done) throw new SyntaxError('Parser has expected an exponent value of a number');
             break main; // wait for more input
           }
           value = match[0];
@@ -781,7 +781,7 @@ const jsoncParser = options => {
           patterns.numberExpStart.lastIndex = index;
           match = patterns.numberExpStart.exec(buffer);
           if (!match) {
-            if (index < buffer.length || done) throw new Error('Parser cannot parse input: expected an exponent part of a number');
+            if (index < buffer.length || done) throw new SyntaxError('Parser cannot parse input: expected an exponent part of a number');
             break main; // wait for more input
           }
           value = match[0];
@@ -823,7 +823,7 @@ const jsoncParser = options => {
             expect = 'value';
             continue main;
           }
-          throw new Error('Parser cannot parse input: unexpected characters');
+          throw new SyntaxError('Parser cannot parse input: unexpected characters');
         }
       }
     }

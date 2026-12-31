@@ -30,7 +30,7 @@ declare namespace verifier {
     /** Keep a byte-order mark (U+FEFF) that starts the input instead of dropping it. Default: `false`. */
     ignoreBOM?: boolean;
   }
-  /** Error thrown by Verifier, pinpointing the location of invalid JSON. */
+  /** The `SyntaxError` thrown on invalid JSON, or the `RangeError` thrown past `maxDepth`, with its location. */
   export interface VerifierError extends Error {
     /** 1-based line number of the error. */
     line: number;

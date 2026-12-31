@@ -183,6 +183,8 @@ Options:
 
 If `pack*` is false, the corresponding `stream*` is forced to true (at least one representation must be emitted).
 
+Malformed input throws a `SyntaxError` without a location. To get the location, run the verifier.
+
 ```js
 import {parser} from 'stream-json';
 import chain from 'stream-chain';
@@ -716,7 +718,7 @@ Options:
 - `maxDepth` (number, default: `1024`) — maximum nesting depth; a deeper container fails verification with a `RangeError` carrying `line`, `pos`, and `offset`. Pass `Infinity` to disable.
 - `ignoreBOM` (boolean, default: false) — keep a leading byte-order mark, which then fails verification; by default it is dropped.
 
-Error properties: `offset`, `line`, `pos`.
+Invalid input throws a `SyntaxError` with `offset`, `line`, and `pos`.
 
 ```js
 import verifier from 'stream-json/utils/verifier.js';

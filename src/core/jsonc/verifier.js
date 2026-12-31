@@ -100,7 +100,7 @@ const jsoncVerifier = options => {
     commentStar = false,
     commentHold = 0;
 
-  const makeError = (msg, ErrorClass = Error) => {
+  const makeError = (msg, ErrorClass = SyntaxError) => {
     const error = /** @type {Error & {line: number, pos: number, offset: number}} */ (
       new ErrorClass('ERROR at ' + offset + ' (' + line + ', ' + pos + '): ' + msg)
     );

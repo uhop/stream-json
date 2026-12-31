@@ -33,7 +33,7 @@ declare namespace verifier {
     /** Keep a byte-order mark (U+FEFF) that starts the input instead of dropping it. Default: `false`. */
     ignoreBOM?: boolean;
   }
-  /** Error thrown by JSONC Verifier, pinpointing the location of invalid JSONC. */
+  /** The `SyntaxError` thrown on invalid JSONC, or the `RangeError` thrown past `maxDepth`, with its location. */
   export interface JsoncVerifierError extends Error {
     /** 1-based line number of the error. */
     line: number;

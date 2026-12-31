@@ -436,7 +436,8 @@ const splitsOf = (text, cuts) => [[text], ...Array.from({length: Math.min(text.l
 const outcomeOf = async (chunks, factory) => {
   try {
     return {ok: true, value: JSON.stringify(assembled(await tokensOf(chunks, factory)))};
-  } catch {
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
     return {ok: false};
   }
 };
@@ -557,7 +558,8 @@ const verdictOf = async (chunks, factory) => {
   try {
     await outputOf(chunks, [factory()]);
     return true;
-  } catch {
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
     return false;
   }
 };
@@ -600,7 +602,8 @@ const rawOutcome = (chunks, factory) => {
       if (isMany(output)) tokens.push(...getManyValues(output));
       else if (output !== none) tokens.push(output);
     }
-  } catch {
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
     return {ok: false};
   }
   return {ok: true, value: JSON.stringify(assembled(tokens))};
