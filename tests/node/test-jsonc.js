@@ -621,3 +621,18 @@ test('jsonc stringer: useCommentValues renders packed comments', async t => {
     t.equal(output.join(''), input, title);
   }
 });
+
+test('jsonc stringer: makeArray closes the array after a line comment without EOL', async t => {
+  const stringify = async (input, options) => {
+    let result = '';
+    for await (const chunk of chain([readString(input), jsoncParser({jsonStreaming: true}), jsoncStringer({makeArray: true, ...options})])) result += chunk;
+    return result;
+  };
+  for (const options of [{}, {useCommentValues: true}]) {
+    t.equal(await stringify('1 // one\n2 // two', options), '[1 // one\n,2 // two\n]');
+    t.equal(await stringify('// none', options), '[// none\n]');
+    t.equal(await stringify('1 // one\n', options), '[1 // one\n]');
+    t.equal(await stringify('1 // one\r', options), '[1 // one\r]');
+    t.equal(await stringify('1 /* // */', options), '[1 /* // */]');
+  }
+});

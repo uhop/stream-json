@@ -38,6 +38,18 @@ const stringer = options => {
   let depth = 0;
   let skip = null;
   let first = !!makeArray;
+  // a line comment that ended without its EOL: only the last one can, at the end of the input
+  let isComment = false,
+    openLine = false;
+
+  const trackComment = text => {
+    if (!isComment) {
+      isComment = true;
+      openLine = text.startsWith('//');
+    }
+    if (openLine && /[\r\n]$/.test(text)) openLine = false;
+    return text;
+  };
 
   const {keyValue: useKeys, stringValue: useStrings, numberValue: useNumbers, commentValue: useComments} = vals;
 
@@ -56,10 +68,14 @@ const stringer = options => {
         if (!depth) prev = '';
         return chunk.value;
       case 'commentChunk':
-        return useComments ? none : chunk.value;
+        return useComments ? none : trackComment(chunk.value);
       case 'commentValue':
-        return useComments ? chunk.value : none;
+        if (!useComments) return none;
+        isComment = false;
+        return trackComment(chunk.value);
       case 'startComment':
+        isComment = false;
+        return none;
       case 'endComment':
         return none;
       case 'comma':
@@ -126,7 +142,7 @@ const stringer = options => {
   return flushable(chunk => {
     if (chunk === none) {
       if (!makeArray) return none;
-      return first ? '[]' : processToken({name: 'endArray'});
+      return first ? '[]' : (openLine ? '\n' : '') + processToken({name: 'endArray'});
     }
     if (first) {
       first = false;
