@@ -4,6 +4,22 @@ import stringer from '../../src/web/stringer.js';
 
 const cases = [
   [
+    'read each toJSON getter once and call the returned method with its receiver',
+    log => {
+      const wrap = (label, value) => ({
+        value,
+        get toJSON() {
+          log.push(['get', label]);
+          return function (key) {
+            log.push(['call', key, this.value === value]);
+            return this.value;
+          };
+        }
+      });
+      return {input: wrap('root', {item: wrap('item', 'a'), list: [wrap('element', 'b')]})};
+    }
+  ],
+  [
     'root holder',
     () => ({
       input: {a: 1, b: 2},

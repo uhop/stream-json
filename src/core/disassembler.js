@@ -3,8 +3,9 @@
 function* dump(value, options, processed) {
   if (!processed) {
     const holder = options.replacer ? {'': value} : null;
-    if (typeof value?.toJSON == 'function') {
-      value = value.toJSON('');
+    const toJSON = value?.toJSON;
+    if (typeof toJSON == 'function') {
+      value = Reflect.apply(toJSON, value, ['']);
     }
     if (options.replacer) {
       value = options.replacer.call(holder, '', value);
@@ -64,8 +65,9 @@ function* dump(value, options, processed) {
     const length = value.length;
     for (let i = 0; i < length; ++i) {
       let v = value[i];
-      if (typeof v?.toJSON == 'function') {
-        v = v.toJSON(String(i));
+      const toJSON = v?.toJSON;
+      if (typeof toJSON == 'function') {
+        v = Reflect.apply(toJSON, v, [String(i)]);
       }
       if (options.replacer) {
         v = options.replacer.call(value, String(i), v);
@@ -87,8 +89,9 @@ function* dump(value, options, processed) {
   yield {name: 'startObject'};
   for (const k of options.keys || Object.keys(value)) {
     let v = value[k];
-    if (typeof v?.toJSON == 'function') {
-      v = v.toJSON(k);
+    const toJSON = v?.toJSON;
+    if (typeof toJSON == 'function') {
+      v = Reflect.apply(toJSON, v, [k]);
     }
     if (options.replacer) {
       v = options.replacer.call(value, k, v);
